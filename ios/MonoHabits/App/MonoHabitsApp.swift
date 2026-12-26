@@ -42,8 +42,16 @@ struct RootView: View {
                 LoginView()
                     .transition(.opacity)
             case .signedIn:
+                #if DEBUG
+                if UserDefaults.standard.bool(forKey: "debug_widgets") {
+                    WidgetPreview()
+                } else {
+                    MainTabs().transition(.opacity)
+                }
+                #else
                 MainTabs()
                     .transition(.opacity)
+                #endif
             }
 
             if let toast = model.toast {

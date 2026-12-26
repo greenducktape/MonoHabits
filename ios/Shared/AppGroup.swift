@@ -7,7 +7,10 @@ enum AppGroup {
     static let defaults: UserDefaults = UserDefaults(suiteName: id) ?? .standard
 
     static var containerURL: URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
+        #if DEBUG
+        if let dir = ProcessInfo.processInfo.environment["MONOHABITS_CACHE_DIR"] { return URL(fileURLWithPath: dir) }
+        #endif
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id)
             ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     }
 }
@@ -21,6 +24,7 @@ enum Cache {
 
     static func save<T: Encodable>(_ value: T, as name: String) {
         guard let data = try? JSONEncoder().encode(value) else { return }
+        try? FileManager.default.createDirectory(at: AppGroup.containerURL, withIntermediateDirectories: true)
         try? data.write(to: url(name), options: .atomic)
     }
 

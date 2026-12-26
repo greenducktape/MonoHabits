@@ -6,10 +6,12 @@ struct TodayView: View {
     enum Sheet: Identifiable {
         case new
         case edit(Habit)
+        case stats(Habit)
         var id: String {
             switch self {
             case .new: "new"
             case .edit(let h): "edit-\(h.id)"
+            case .stats(let h): "stats-\(h.id)"
             }
         }
     }
@@ -55,6 +57,7 @@ struct TodayView: View {
                                 .tint(.gray)
                             }
                             .contextMenu {
+                                Button { sheet = .stats(habit) } label: { Label("Stats & history", systemImage: "chart.bar.xaxis") }
                                 Button { toggle(habit) } label: {
                                     Label(habit.isCompleted ? "Mark not done" : "Mark done", systemImage: "checkmark.square")
                                 }
@@ -102,9 +105,20 @@ struct TodayView: View {
                 HabitEditorSheet(habit: nil, dateLabel: dateLabel)
             case .edit(let h):
                 HabitEditorSheet(habit: model.habits.first { $0.id == h.id } ?? h, dateLabel: dateLabel)
+            case .stats(let h):
+                HabitDetailSheet(habit: h)
             }
         }
         .sheet(isPresented: $showCalendar) { calendarSheet }
+        #if DEBUG
+        .task {
+            let id = UserDefaults.standard.integer(forKey: "debug_stats_habit")
+            if id > 0 {
+                try? await Task.sleep(for: .seconds(1.5))
+                if let h = model.habits.first(where: { $0.id == id }) { sheet = .stats(h) }
+            }
+        }
+        #endif
     }
 
     private var dateLabel: String {

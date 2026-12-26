@@ -115,10 +115,11 @@ final class AppModel {
         } else if showSpinner {
             isLoadingHabits = true
         }
+        await syncPending()
         do {
             let fresh = try await api.habits(on: key)
             guard key == selectedKey else { return } // user moved on to another day
-            habits = fresh
+            habits = PendingChanges.overlay(fresh, date: key)
             persistSnapshot()
         } catch {
             handle(error, silent: !habits.isEmpty)
@@ -145,12 +146,14 @@ final class AppModel {
         let newStatus: HabitStatus? = habit.isCompleted ? nil : .completed
         mutate(habit.id, status: newStatus)
         Task {
+            // Server must match what's on screen before a flip is sent.
+            if !PendingChanges.isEmpty { await syncPending() }
             do {
                 let status = try await api.toggle(id: habit.id, date: date)
+                PendingChanges.clear(habitID: habit.id, date: date)
                 if date == selectedKey { mutate(habit.id, status: status) }
             } catch {
-                if date == selectedKey { mutate(habit.id, status: habit.status) }
-                handle(error)
+                queueOrRevert(error, habit: habit, date: date, intended: newStatus)
             }
         }
     }
@@ -160,13 +163,45 @@ final class AppModel {
         let newStatus: HabitStatus? = habit.isSkipped ? nil : .skipped
         mutate(habit.id, status: newStatus)
         Task {
+            // Server must match what's on screen before a flip is sent.
+            if !PendingChanges.isEmpty { await syncPending() }
             do {
                 let status = try await api.skip(id: habit.id, date: date)
+                PendingChanges.clear(habitID: habit.id, date: date)
                 if date == selectedKey { mutate(habit.id, status: status) }
             } catch {
-                if date == selectedKey { mutate(habit.id, status: habit.status) }
-                handle(error)
+                queueOrRevert(error, habit: habit, date: date, intended: newStatus)
             }
+        }
+    }
+
+    /// Offline: keep the tick and sync later. Any other error: undo it.
+    private func queueOrRevert(_ error: Error, habit: Habit, date: String, intended: HabitStatus?) {
+        if let e = error as? APIError, e.isOffline {
+            PendingChanges.record(habitID: habit.id, date: date, status: intended)
+            pendingCount = PendingChanges.all.count
+            if !shownOfflineNotice {
+                shownOfflineNotice = true
+                show("Offline. Ticks will sync later.")
+            }
+        } else {
+            if date == selectedKey { mutate(habit.id, status: habit.status) }
+            handle(error)
+        }
+    }
+
+    var pendingCount = PendingChanges.all.count
+    private var shownOfflineNotice = false
+
+    func syncPending() async {
+        guard !PendingChanges.isEmpty else { return }
+        let n = await PendingChanges.flush()
+        pendingCount = PendingChanges.all.count
+        if n > 0 {
+            shownOfflineNotice = false
+            statsStale = true
+            HabitHistory.invalidate()
+            show("Synced \(n) offline change\(n == 1 ? "" : "s")")
         }
     }
 
@@ -174,6 +209,7 @@ final class AppModel {
         guard let i = habits.firstIndex(where: { $0.id == id }) else { return }
         habits[i].status = status
         statsStale = true
+        HabitHistory.invalidate()
         persistSnapshot()
     }
 

@@ -27,9 +27,15 @@ struct ToggleHabitIntent: AppIntent {
         snapshot.habits[i].status = previous == .completed ? nil : .completed
         SnapshotStore.save(snapshot)
 
+        let intended = snapshot.habits[i].status
+        if !PendingChanges.isEmpty { await PendingChanges.flush() }
         do {
             let status = try await APIClient.shared.toggle(id: habitID, date: date)
+            PendingChanges.clear(habitID: habitID, date: date)
             snapshot.habits[i].status = status
+        } catch let e as APIError where e.isOffline {
+            // Keep the tick; the app syncs it next time it opens.
+            PendingChanges.record(habitID: habitID, date: date, status: intended)
         } catch {
             snapshot.habits[i].status = previous
         }

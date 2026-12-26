@@ -208,7 +208,7 @@ struct WallView: View {
                             .padding(5)
                             .background(Circle().fill(.white).overlay(Circle().strokeBorder(.black, lineWidth: 2)))
                             .offset(y: -14)
-                            .symbolEffect(.bounce, options: .repeating.speed(0.3))
+                            .symbolEffect(.pulse)
                     }
                 }
             }
