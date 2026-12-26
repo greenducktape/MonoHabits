@@ -33,7 +33,7 @@ struct DayDetailSheet: View {
                 VStack(spacing: 8) {
                     if let detail {
                         if detail.completions.isEmpty {
-                            Text("No habits tracked").font(.serif(20)).foregroundStyle(.black.opacity(0.4)).padding(.vertical, 40)
+                            Text("No habits tracked").font(.serif(20)).foregroundStyle(Brand.ink.opacity(0.4)).padding(.vertical, 40)
                         }
                         ForEach(Array(detail.completions.enumerated()), id: \.offset) { _, c in
                             let done = c.status == .completed
@@ -49,8 +49,8 @@ struct DayDetailSheet: View {
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 11)
-                            .background(done ? Brand.green : Color(hex: 0xF3F4F6))
-                            .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
+                            .background(done ? Brand.green : Brand.skipped)
+                            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
                         }
                     } else if failed {
                         Text("Couldn't load this day").font(.serif(19)).padding(.vertical, 40)
@@ -64,7 +64,7 @@ struct DayDetailSheet: View {
                             dismiss()
                             NotificationCenter.default.post(name: .showTodayTab, object: nil)
                         } label: { Text("Edit this day") }
-                        .buttonStyle(.brutal(Brand.card, .black, compact: true))
+                        .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
                         .padding(.top, 14)
                     }
                 }

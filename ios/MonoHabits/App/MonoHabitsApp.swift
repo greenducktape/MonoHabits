@@ -13,8 +13,8 @@ struct MonoHabitsApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .preferredColorScheme(.light)
-                .tint(.black)
+                .preferredColorScheme(model.colorScheme)
+                .tint(Brand.ink)
                 .onAppear { model.start() }
                 .onOpenURL { url in
                     // monohabits://today from the widget
@@ -123,7 +123,7 @@ struct BrutalTabBar: View {
                             .textCase(.uppercase)
                             .tracking(1)
                     }
-                    .foregroundStyle(active ? Color.black : Color.black.opacity(0.35))
+                    .foregroundStyle(active ? Brand.ink : Brand.ink.opacity(0.35))
                     .frame(maxWidth: .infinity)
                     .padding(.top, 10)
                     .padding(.bottom, 4)

@@ -63,7 +63,7 @@ struct WallView: View {
                             wall(width: geo.size.width)
                         }
                         .frame(height: CGFloat(rows.count) * 88)
-                        Rectangle().fill(.black).frame(height: 6).padding(.top, 4)
+                        Rectangle().fill(Brand.ink).frame(height: 6).padding(.top, 4)
                             .id("ground")
                     }
                     .padding(.horizontal, 16)
@@ -141,7 +141,7 @@ struct WallView: View {
 
     private func legendDot(_ color: Color, _ label: String) -> some View {
         VStack(spacing: 4) {
-            Rectangle().fill(color).frame(width: 16, height: 12).overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
+            Rectangle().fill(color).frame(width: 16, height: 12).overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
             Text(label).font(.display(7)).textCase(.uppercase)
         }
     }
@@ -177,16 +177,16 @@ struct WallView: View {
                     Image(systemName: "plus").font(.system(size: 16, weight: .heavy))
                     Text("Lay brick").font(.display(9)).textCase(.uppercase).tracking(0.8)
                 }
-                    .foregroundStyle(.black.opacity(0.5))
+                    .foregroundStyle(Brand.ink.opacity(0.5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay(Rectangle().strokeBorder(.black.opacity(0.6), style: StrokeStyle(lineWidth: 3, dash: [6, 4])))
+                    .overlay(Rectangle().strokeBorder(Brand.ink.opacity(0.6), style: StrokeStyle(lineWidth: 3, dash: [6, 4])))
             }
             .buttonStyle(.plain)
         case .brick(let m):
             Button { selected = m } label: {
                 ZStack {
                     // mortar detail
-                    Rectangle().fill(.black.opacity(0.08)).frame(height: 2)
+                    Rectangle().fill(Brand.ink.opacity(0.08)).frame(height: 2)
                     Text(m.title)
                         .font(.display(10))
                         .textCase(.uppercase)
@@ -195,18 +195,18 @@ struct WallView: View {
                         .minimumScaleFactor(0.7)
                         .lineLimit(3)
                         .padding(.horizontal, 6)
-                        .foregroundStyle(m.status == .completed ? .white : .black)
+                        .foregroundStyle(m.status == .completed ? .white : m.status == .active ? Brand.pureBlack : Brand.ink)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(m.status == .completed ? Brand.green : m.status == .active ? Brand.yellow : Brand.card)
-                .overlay(Rectangle().strokeBorder(.black, lineWidth: 4))
-                .background(Color.black.offset(x: 4, y: 4))
+                .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 4))
+                .background(Brand.ink.offset(x: 4, y: 4))
                 .overlay(alignment: .top) {
                     if m.status == .active {
                         Image(systemName: "hammer.fill")
                             .font(.system(size: 14, weight: .bold))
                             .padding(5)
-                            .background(Circle().fill(.white).overlay(Circle().strokeBorder(.black, lineWidth: 2)))
+                            .background(Circle().fill(Brand.card).overlay(Circle().strokeBorder(Brand.ink, lineWidth: 2)))
                             .offset(y: -14)
                             .symbolEffect(.pulse)
                     }

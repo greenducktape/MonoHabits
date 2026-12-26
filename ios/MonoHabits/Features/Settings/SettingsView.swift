@@ -25,6 +25,7 @@ struct SettingsView: View {
             ScreenHeader(title: "Settings")
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
+                    appearanceSection
                     paletteSection
                     remindersSection
                     if !model.archived.isEmpty { archivedSection }
@@ -72,6 +73,33 @@ struct SettingsView: View {
 
     // MARK: - Sections
 
+    private var appearanceSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionTitle(text: "Appearance")
+            HStack(spacing: 0) {
+                ForEach([("system", "Auto"), ("light", "Light"), ("dark", "Dark")], id: \.0) { id, label in
+                    let active = model.appearance == id
+                    Button { model.appearance = id } label: {
+                        Text(label)
+                            .font(.display(12))
+                            .textCase(.uppercase)
+                            .tracking(1.5)
+                            .foregroundStyle(active ? Brand.paper : Brand.ink.opacity(0.5))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(active ? Brand.ink : .clear)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(4)
+            .brutalCard()
+            .padding(.trailing, 4)
+            .sensoryFeedback(.selection, trigger: model.appearance)
+        }
+    }
+
     private var paletteSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionTitle(text: "Heatmap palette")
@@ -84,15 +112,15 @@ struct SettingsView: View {
                         HStack(spacing: 3) {
                             ForEach(1..<5) { i in
                                 Rectangle().fill(p.colors[i]).frame(width: 22, height: 22)
-                                    .overlay(Rectangle().strokeBorder(active ? .white.opacity(0.4) : .black.opacity(0.2), lineWidth: 1))
+                                    .overlay(Rectangle().strokeBorder(active ? Brand.paper.opacity(0.4) : Brand.ink.opacity(0.2), lineWidth: 1))
                             }
                         }
                     }
-                    .foregroundStyle(active ? .white : .black)
+                    .foregroundStyle(active ? Brand.paper : Brand.ink)
                     .padding(14)
-                    .background(active ? Color.black : Brand.card)
-                    .overlay(Rectangle().strokeBorder(.black, lineWidth: Brand.border))
-                    .background(Color.black.offset(x: 4, y: 4))
+                    .background(active ? Brand.ink : Brand.card)
+                    .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
+                    .background(Brand.ink.offset(x: 4, y: 4))
                 }
                 .buttonStyle(.plain)
                 .sensoryFeedback(.selection, trigger: active)
@@ -108,7 +136,7 @@ struct SettingsView: View {
                 Toggle(isOn: $remindersOn) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Remind me").font(.serif(20))
-                        Text("Skipped once everything is done").font(.display(8)).textCase(.uppercase).tracking(1).foregroundStyle(.black.opacity(0.45))
+                        Text("Skipped once everything is done").font(.display(8)).textCase(.uppercase).tracking(1).foregroundStyle(Brand.ink.opacity(0.45))
                     }
                 }
                 .tint(Brand.green)
@@ -164,10 +192,10 @@ struct SettingsView: View {
                         .font(.display(10))
                         .textCase(.uppercase)
                         .tracking(1.2)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Brand.paper)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(.black)
+                        .background(Brand.ink)
                         .buttonStyle(.plain)
                 }
                 .padding(14)
@@ -183,18 +211,18 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Export your full history as CSV, or import from a CSV with **Date** and **Habit Title** columns (optional **Status**: completed/skipped).")
                     .font(.serif(18))
-                    .foregroundStyle(.black.opacity(0.75))
+                    .foregroundStyle(Brand.ink.opacity(0.75))
 
                 if let exportURL {
                     ShareLink(item: exportURL) {
                         Label("Share export", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.brutal(Brand.green, compact: true))
+                    .buttonStyle(.brutal(Brand.green, .white, compact: true))
                 } else {
                     Button { export() } label: {
                         Label(exporting ? "Preparing…" : "Export CSV", systemImage: "arrow.down.doc")
                     }
-                    .buttonStyle(.brutal(.black, compact: true))
+                    .buttonStyle(.brutal(Brand.ink, compact: true))
                     .disabled(exporting)
                 }
 
@@ -202,13 +230,13 @@ struct SettingsView: View {
                     Button { showImporter = true } label: {
                         Label(importing ? "Importing…" : "Import CSV", systemImage: "arrow.up.doc")
                     }
-                    .buttonStyle(.brutal(.black, compact: true))
+                    .buttonStyle(.brutal(Brand.ink, compact: true))
                     .disabled(importing)
 
                     ShareLink(item: templateURL) {
                         Image(systemName: "doc.text").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.brutal(Brand.card, .black, compact: true))
+                    .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
                     .frame(width: 64)
                     .accessibilityLabel("Share import template")
                 }
@@ -231,7 +259,7 @@ struct SettingsView: View {
             .brutalCard()
             .padding(.trailing, 4)
             Button("Log out") { confirm = .logout }
-                .buttonStyle(.brutal(Brand.card, .black, compact: true))
+                .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
                 .padding(.trailing, 4)
         }
     }
@@ -240,9 +268,9 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionTitle(text: "Danger zone")
             Button("Load sample data") { confirm = .sample }
-                .buttonStyle(.brutal(Brand.card, .black, compact: true))
+                .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
             Button("Reset all data") { confirm = .reset }
-                .buttonStyle(.brutal(Brand.red, compact: true))
+                .buttonStyle(.brutal(Brand.red, .white, compact: true))
         }
         .padding(.trailing, 4)
     }
@@ -253,7 +281,7 @@ struct SettingsView: View {
                 .font(.display(10))
                 .textCase(.uppercase)
                 .tracking(1.5)
-                .foregroundStyle(.black.opacity(0.4))
+                .foregroundStyle(Brand.ink.opacity(0.4))
                 .onLongPressGesture { showServer.toggle() }
             if showServer {
                 VStack(alignment: .leading, spacing: 8) {
@@ -264,7 +292,7 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .padding(10)
-                        .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
+                        .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
                         .onSubmit {
                             AppGroup.defaults.set(serverURL.trimmingCharacters(in: .whitespaces), forKey: "api_base_url")
                             model.show(serverURL.isEmpty ? "Using production server" : "Server updated")

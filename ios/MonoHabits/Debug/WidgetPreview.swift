@@ -21,7 +21,7 @@ struct WidgetPreview: View {
                     ProgressView_(entry: entry, family: .accessoryRectangular).frame(width: 172, height: 76)
                 }
                 .padding(10)
-                .background(Color.black.opacity(0.85))
+                .background(Brand.ink.opacity(0.85))
                 .foregroundStyle(.white)
                 .environment(\.colorScheme, .dark)
             }

@@ -79,7 +79,7 @@ struct TodayView: View {
                         .textCase(.uppercase)
                         .tracking(1.2)
                         .lineSpacing(4)
-                        .foregroundStyle(.black.opacity(0.3))
+                        .foregroundStyle(Brand.ink.opacity(0.3))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.trailing, 90)
                         .padding(.top, 6)
@@ -148,7 +148,7 @@ struct TodayView: View {
                     Image(systemName: "calendar")
                         .font(.system(size: 11, weight: .bold))
                 }
-                .foregroundStyle(.black)
+                .foregroundStyle(Brand.ink)
                 .padding(.horizontal, 4)
             }
             .buttonStyle(.plain)
@@ -161,10 +161,10 @@ struct TodayView: View {
                     .font(.display(10))
                     .textCase(.uppercase)
                     .tracking(1.2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Brand.paper)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
-                    .background(.black)
+                    .background(Brand.ink)
                     .buttonStyle(.plain)
             }
 
@@ -183,11 +183,11 @@ struct TodayView: View {
             ZStack(alignment: .leading) {
                 Rectangle().fill(Brand.card)
                 Rectangle()
-                    .fill(ratio >= 1 ? Brand.green : .black)
+                    .fill(ratio >= 1 ? Brand.green : Brand.ink)
                     .frame(width: geo.size.width * ratio)
                     .animation(.spring(duration: 0.4), value: ratio)
             }
-            .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
         }
         .frame(height: 10)
         .padding(.bottom, 6)
@@ -223,7 +223,7 @@ struct TodayView: View {
                 .tracking(2)
             Text(model.isViewingToday ? "Tap + to start your journey" : "Nothing was tracked on this date")
                 .font(.serif(19))
-                .foregroundStyle(.black.opacity(0.6))
+                .foregroundStyle(Brand.ink.opacity(0.6))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 60)
@@ -234,7 +234,7 @@ struct TodayView: View {
         Button { sheet = .new } label: {
             Image(systemName: "plus")
                 .font(.system(size: 26, weight: .heavy))
-                .foregroundStyle(.white)
+                .foregroundStyle(Brand.paper)
                 .frame(width: 60, height: 60)
         }
         .buttonStyle(FABStyle())
@@ -250,7 +250,7 @@ struct TodayView: View {
                        in: ...Date(),
                        displayedComponents: .date)
                 .datePickerStyle(.graphical)
-                .tint(.black)
+                .tint(Brand.ink)
                 .padding()
                 .navigationTitle("Go to day")
                 .navigationBarTitleDisplayMode(.inline)
@@ -269,10 +269,10 @@ struct FABStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let p = configuration.isPressed
         configuration.label
-            .background(p ? Brand.blue : .black)
-            .overlay(Rectangle().strokeBorder(.black, lineWidth: Brand.border))
+            .background(p ? Brand.blue : Brand.ink)
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
             .offset(x: p ? 4 : 0, y: p ? 4 : 0)
-            .background(Color.black.offset(x: 4, y: 4))
+            .background(Brand.ink.offset(x: 4, y: 4))
             .animation(.spring(duration: 0.15), value: p)
     }
 }

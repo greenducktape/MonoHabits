@@ -25,13 +25,13 @@ struct HabitEditorSheet: View {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 22, weight: .heavy))
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Brand.ink)
                 }
                 .accessibilityLabel("Close")
             }
             .padding(.bottom, 28)
 
-            TextField("", text: $title, prompt: Text("Drink water…").foregroundStyle(.black.opacity(0.3)), axis: .vertical)
+            TextField("", text: $title, prompt: Text("Drink water…").foregroundStyle(Brand.ink.opacity(0.3)), axis: .vertical)
                 .font(.serif(32))
                 .lineLimit(1...3)
                 .focused($focused)
@@ -43,7 +43,7 @@ struct HabitEditorSheet: View {
                 }
                 .padding(.vertical, 8)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(focused ? Brand.blue : .black).frame(height: Brand.border)
+                    Rectangle().fill(focused ? Brand.blue : Brand.ink).frame(height: Brand.border)
                 }
 
             if habit == nil {
@@ -67,10 +67,10 @@ struct HabitEditorSheet: View {
                     } label: {
                         Text(habit.isSkipped ? "Unskip for \(dateLabel)" : "Skip for \(dateLabel)")
                     }
-                    .buttonStyle(.brutal(Brand.paper, .black))
+                    .buttonStyle(.brutal(Brand.paper, Brand.ink))
 
                     Button { confirmArchive = true } label: { Text("Archive habit") }
-                        .buttonStyle(.brutal(Brand.red))
+                        .buttonStyle(.brutal(Brand.red, .white))
                 }
             }
         }
@@ -102,10 +102,10 @@ struct HabitEditorSheet: View {
                     Button { title = idea } label: {
                         Text(idea)
                             .font(.serif(16))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(Brand.ink)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
+                            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
                 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import CoreText
 
 // MARK: - Colors
@@ -16,15 +17,24 @@ extension Color {
 }
 
 enum Brand {
-    static let paper = Color(hex: 0xF5F5F0)
-    static let ink = Color.black
-    static let card = Color.white
-    static let empty = Color(hex: 0xE8E8E3)
+    /// Light/dark adaptive color. Dark mode is "true black": black paper, cream ink.
+    static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(Color(hex: dark)) : UIColor(Color(hex: light)) })
+    }
+
+    static let paper = dynamic(0xF5F5F0, 0x000000)
+    /// Borders, hard shadows, primary text. Cream in dark mode.
+    static let ink = dynamic(0x000000, 0xF5F5F0)
+    static let card = dynamic(0xFFFFFF, 0x141414)
+    static let empty = dynamic(0xE8E8E3, 0x232323)
+    static let skipped = dynamic(0xE5E7EB, 0x2C2C2C)
+    static let skippedStrong = dynamic(0xB8BCC4, 0x4A4A4A)
+    /// Always black regardless of mode (contrast on bright fills like yellow).
+    static let pureBlack = Color(hex: 0x000000)
     static let blue = Color(hex: 0x0033FF)
     static let yellow = Color(hex: 0xFFCC00)
     static let red = Color(hex: 0xFF2A00)
     static let green = Color(hex: 0x00592D)
-    static let skipped = Color(hex: 0xE5E7EB)
     static let muted = Color(hex: 0x6B7280)
 
     /// Completed-habit fill, cycling by habit id like the web app.
@@ -34,7 +44,7 @@ enum Brand {
 
     /// Yellow is the only fill that needs dark text.
     static func onHabitColor(_ id: Int) -> Color {
-        abs(id) % 4 == 1 ? .black : .white
+        abs(id) % 4 == 1 ? pureBlack : .white
     }
 
     static let border: CGFloat = 3
@@ -96,7 +106,8 @@ struct Palette: Identifiable, Hashable {
 
     func textColor(for ratio: Double) -> Color {
         let l = Palette.level(for: ratio)
-        return (l == 0 || darkTextLevels.contains(l)) ? .black : .white
+        if l == 0 { return Brand.ink }
+        return darkTextLevels.contains(l) ? Brand.pureBlack : .white
     }
 
     static let all: [Palette] = [
@@ -107,7 +118,7 @@ struct Palette: Identifiable, Hashable {
         Palette(id: "ocean", name: "Ocean",
                 colors: [Brand.empty, Color(hex: 0x93C5FD), Color(hex: 0x3B82F6), Color(hex: 0x1D4ED8), Color(hex: 0x1E3A8A)], darkTextLevels: [1]),
         Palette(id: "monochrome", name: "Monochrome",
-                colors: [Brand.empty, Color(hex: 0xD1D5DB), Color(hex: 0x6B7280), Color(hex: 0x374151), .black], darkTextLevels: [1]),
+                colors: [Brand.empty, Color(hex: 0xD1D5DB), Color(hex: 0x6B7280), Color(hex: 0x374151), Brand.ink], darkTextLevels: [1]),
         Palette(id: "sunset", name: "Sunset",
                 colors: [Brand.empty, Color(hex: 0xFDE047), Color(hex: 0xFB923C), Color(hex: 0xEF4444), Color(hex: 0x6B21A8)], darkTextLevels: [1, 2]),
     ]

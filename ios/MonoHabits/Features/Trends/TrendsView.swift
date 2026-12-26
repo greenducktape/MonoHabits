@@ -72,10 +72,10 @@ struct TrendsView: View {
                         .font(.display(12))
                         .textCase(.uppercase)
                         .tracking(2)
-                        .foregroundStyle(range == r ? .white : .black.opacity(0.5))
+                        .foregroundStyle(range == r ? Brand.paper : Brand.ink.opacity(0.5))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(range == r ? Color.black : .clear)
+                        .background(range == r ? Brand.ink : .clear)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -117,7 +117,7 @@ struct TrendsView: View {
                     .minimumScaleFactor(0.7)
                 Text(avg.map { "\(Int(($0 * 100).rounded())) % avg" } ?? "No data")
                     .font(.serif(16))
-                    .foregroundStyle(.black.opacity(0.6))
+                    .foregroundStyle(Brand.ink.opacity(0.6))
             }
             .frame(maxWidth: .infinity)
             SquareIconButton(systemName: "chevron.right", size: 34, disabled: !canGoForward) { shift(1) }
@@ -133,14 +133,14 @@ struct TrendsView: View {
 
     private var legend: some View {
         HStack(spacing: 6) {
-            Text("Less").font(.display(8)).textCase(.uppercase).foregroundStyle(.black.opacity(0.5))
+            Text("Less").font(.display(8)).textCase(.uppercase).foregroundStyle(Brand.ink.opacity(0.5))
             ForEach(0..<5) { i in
                 Rectangle().fill(model.palette.colors[i]).frame(width: 12, height: 12)
-                    .overlay(Rectangle().strokeBorder(.black.opacity(0.15), lineWidth: 1))
+                    .overlay(Rectangle().strokeBorder(Brand.ink.opacity(0.15), lineWidth: 1))
             }
-            Text("More").font(.display(8)).textCase(.uppercase).foregroundStyle(.black.opacity(0.5))
+            Text("More").font(.display(8)).textCase(.uppercase).foregroundStyle(Brand.ink.opacity(0.5))
             Spacer()
-            Text("Tap a day").font(.display(8)).textCase(.uppercase).tracking(1).foregroundStyle(.black.opacity(0.4))
+            Text("Tap a day").font(.display(8)).textCase(.uppercase).tracking(1).foregroundStyle(Brand.ink.opacity(0.4))
         }
     }
 }
@@ -164,7 +164,7 @@ struct StatTile: View {
                 .font(.display(9))
                 .textCase(.uppercase)
                 .tracking(1.2)
-                .foregroundStyle(.black.opacity(0.4))
+                .foregroundStyle(Brand.ink.opacity(0.4))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -191,7 +191,7 @@ struct WeekChart: View {
                     Text(tracked ? "\(d!.count)/\(d!.total)" : "–")
                         .font(.display(9))
                         .monospacedDigit()
-                        .foregroundStyle(.black.opacity(tracked ? 0.8 : 0.3))
+                        .foregroundStyle(Brand.ink.opacity(tracked ? 0.8 : 0.3))
                     GeometryReader { geo in
                         ZStack(alignment: .bottom) {
                             Rectangle().fill(Brand.paper)
@@ -199,10 +199,10 @@ struct WeekChart: View {
                                 .fill(palette.color(for: ratio, tracked: tracked))
                                 .frame(height: tracked ? max(geo.size.height * ratio, 6) : 3)
                                 .overlay(alignment: .top) {
-                                    Rectangle().fill(.black).frame(height: tracked ? Brand.border : 0)
+                                    Rectangle().fill(Brand.ink).frame(height: tracked ? Brand.border : 0)
                                 }
                         }
-                        .overlay(Rectangle().strokeBorder(Day.isToday(day) ? Brand.blue : .black, lineWidth: Brand.border))
+                        .overlay(Rectangle().strokeBorder(Day.isToday(day) ? Brand.blue : Brand.ink, lineWidth: Brand.border))
                     }
                     .frame(height: 160)
                     Text(Day.format(day, "EEE"))
@@ -235,7 +235,7 @@ struct MonthGrid: View {
         VStack(spacing: 8) {
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, l in
-                    Text(l).font(.display(10)).foregroundStyle(.black.opacity(0.5))
+                    Text(l).font(.display(10)).foregroundStyle(Brand.ink.opacity(0.5))
                 }
             }
             LazyVGrid(columns: columns, spacing: 6) {
@@ -250,7 +250,7 @@ struct MonthGrid: View {
                         .frame(maxWidth: .infinity)
                         .aspectRatio(1, contentMode: .fit)
                         .background(palette.color(for: ratio, tracked: tracked))
-                        .overlay(Rectangle().strokeBorder(Day.isToday(day) ? Color.black : .clear, lineWidth: 2))
+                        .overlay(Rectangle().strokeBorder(Day.isToday(day) ? Brand.ink : .clear, lineWidth: 2))
                         .opacity(inMonth ? 1 : 0.15)
                         .onTapGesture { if inMonth && tracked { onTap(day) } }
                 }
@@ -299,7 +299,7 @@ struct MiniMonth: View {
                     Rectangle()
                         .fill(inMonth ? palette.color(for: d?.ratio ?? 0, tracked: tracked) : .clear)
                         .aspectRatio(1, contentMode: .fit)
-                        .overlay(Rectangle().strokeBorder(inMonth && Day.isToday(day) ? Color.black : .clear, lineWidth: 1.5))
+                        .overlay(Rectangle().strokeBorder(inMonth && Day.isToday(day) ? Brand.ink : .clear, lineWidth: 1.5))
                         .onTapGesture { if inMonth && tracked { onTap(day) } }
                 }
             }

@@ -51,7 +51,7 @@ struct LoginView: View {
                 .lineLimit(1)
             Text("Track your habits with brutalist elegance.")
                 .font(.serif(20))
-                .foregroundStyle(.black.opacity(0.7))
+                .foregroundStyle(Brand.ink.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.top, 6)
                 .padding(.bottom, 28)
@@ -69,7 +69,7 @@ struct LoginView: View {
                 banner(error, fill: Brand.red.opacity(0.1), stroke: Brand.red, text: Brand.red)
             }
             if let success {
-                banner(success, fill: Color.green.opacity(0.15), stroke: .black, text: .black)
+                banner(success, fill: Color.green.opacity(0.15), stroke: Brand.ink, text: Brand.ink)
             }
 
             VStack(spacing: 18) {
@@ -128,7 +128,7 @@ struct LoginView: View {
                 .multilineTextAlignment(.center)
             Text("You need it if you ever forget your password. There is no email reset.")
                 .font(.serif(19))
-                .foregroundStyle(.black.opacity(0.7))
+                .foregroundStyle(Brand.ink.opacity(0.7))
                 .multilineTextAlignment(.center)
             Text(code)
                 .font(.system(size: 30, weight: .bold, design: .monospaced))
@@ -137,17 +137,17 @@ struct LoginView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 22)
                 .background(Brand.paper)
-                .overlay(Rectangle().strokeBorder(.black, lineWidth: Brand.border))
+                .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
             HStack(spacing: 12) {
                 Button {
                     UIPasteboard.general.string = code
                     model.show("Copied")
                 } label: { Text("Copy") }
-                .buttonStyle(.brutal(Brand.card, .black))
+                .buttonStyle(.brutal(Brand.card, Brand.ink))
                 ShareLink(item: "MonoHabit recovery code: \(code)") {
                     Text("Share").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.brutal(Brand.card, .black))
+                .buttonStyle(.brutal(Brand.card, Brand.ink))
             }
             Button("I have saved it") { model.didSignIn() }
                 .buttonStyle(.brutal)
@@ -161,9 +161,9 @@ struct LoginView: View {
     private func underlinedField(_ placeholder: String, text: Binding<String>, field: Field, secure: Bool = false) -> some View {
         Group {
             if secure {
-                SecureField("", text: text, prompt: Text(placeholder.uppercased()).foregroundStyle(.black.opacity(0.3)))
+                SecureField("", text: text, prompt: Text(placeholder.uppercased()).foregroundStyle(Brand.ink.opacity(0.3)))
             } else {
-                TextField("", text: text, prompt: Text(placeholder.uppercased()).foregroundStyle(.black.opacity(0.3)))
+                TextField("", text: text, prompt: Text(placeholder.uppercased()).foregroundStyle(Brand.ink.opacity(0.3)))
             }
         }
         .focused($focus, equals: field)
@@ -171,7 +171,7 @@ struct LoginView: View {
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {
             Rectangle()
-                .fill(focus == field ? Brand.blue : .black)
+                .fill(focus == field ? Brand.blue : Brand.ink)
                 .frame(height: Brand.border)
         }
     }
@@ -195,8 +195,8 @@ struct LoginView: View {
                 .font(.display(11))
                 .textCase(.uppercase)
                 .tracking(1.4)
-                .underline(true, color: .black.opacity(0.6))
-                .foregroundStyle(.black.opacity(0.6))
+                .underline(true, color: Brand.ink.opacity(0.6))
+                .foregroundStyle(Brand.ink.opacity(0.6))
         }
     }
 

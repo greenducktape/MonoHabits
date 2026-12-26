@@ -62,14 +62,14 @@ struct TodayHabitsView: View {
             Text("\(done)/\(due)")
                 .font(.display(family == .systemSmall ? 13 : 14))
                 .monospacedDigit()
-                .foregroundStyle(due > 0 && done >= due ? Brand.green : .black)
+                .foregroundStyle(due > 0 && done >= due ? Brand.green : Brand.ink)
         }
         .padding(.bottom, 2)
     }
 
     private func row(_ habit: Habit) -> some View {
-        let fill: Color = habit.isCompleted ? Brand.habitColor(habit.id) : habit.isSkipped ? Brand.skipped : .white
-        let text: Color = habit.isCompleted ? Brand.onHabitColor(habit.id) : habit.isSkipped ? Brand.muted : .black
+        let fill: Color = habit.isCompleted ? Brand.habitColor(habit.id) : habit.isSkipped ? Brand.skipped : Brand.card
+        let text: Color = habit.isCompleted ? Brand.onHabitColor(habit.id) : habit.isSkipped ? Brand.muted : Brand.ink
         return Button(intent: ToggleHabitIntent(habitID: habit.id, date: entry.snapshot?.date ?? Day.todayKey)) {
             HStack(spacing: 6) {
                 Text(habit.title)
@@ -79,8 +79,8 @@ struct TodayHabitsView: View {
                     .foregroundStyle(text)
                 Spacer(minLength: 0)
                 ZStack {
-                    Rectangle().fill(habit.isCompleted ? Color.black : .white)
-                    Rectangle().strokeBorder(.black, lineWidth: 2)
+                    Rectangle().fill(habit.isCompleted ? Brand.pureBlack : Brand.card)
+                    Rectangle().strokeBorder(Brand.ink, lineWidth: 2)
                     if habit.isCompleted {
                         Image(systemName: "checkmark").font(.system(size: 8, weight: .black))
                             .foregroundStyle(habit.id % 4 == 1 ? Brand.yellow : .white)
@@ -91,8 +91,8 @@ struct TodayHabitsView: View {
             .padding(.horizontal, 8)
             .frame(height: family == .systemSmall ? 28 : 30)
             .background(fill)
-            .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
-            .background(Color.black.offset(x: 2, y: 2))
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
+            .background(Brand.ink.offset(x: 2, y: 2))
         }
         .buttonStyle(.plain)
         .disabled(habit.isSkipped)
@@ -101,7 +101,7 @@ struct TodayHabitsView: View {
     private func message(_ text: String) -> some View {
         VStack(spacing: 6) {
             Text("MonoHabit").font(.display(13)).textCase(.uppercase)
-            Text(text).font(.serif(15)).multilineTextAlignment(.center).foregroundStyle(.black.opacity(0.6))
+            Text(text).font(.serif(15)).multilineTextAlignment(.center).foregroundStyle(Brand.ink.opacity(0.6))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -145,14 +145,14 @@ struct ProgressView_: View {
             Text("\(done)")
                 .font(.serif(64))
                 .monospacedDigit()
-                + Text("/\(due)").font(.serif(28)).foregroundColor(.black.opacity(0.5))
+                + Text("/\(due)").font(.serif(28)).foregroundColor(Brand.ink.opacity(0.5))
             Spacer()
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Rectangle().fill(.white)
-                    Rectangle().fill(ratio >= 1 ? Brand.green : .black).frame(width: g.size.width * ratio)
+                    Rectangle().fill(Brand.card)
+                    Rectangle().fill(ratio >= 1 ? Brand.green : Brand.ink).frame(width: g.size.width * ratio)
                 }
-                .overlay(Rectangle().strokeBorder(.black, lineWidth: 2))
+                .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
             }
             .frame(height: 12)
         }

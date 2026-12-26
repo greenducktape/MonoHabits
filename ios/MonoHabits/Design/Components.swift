@@ -24,8 +24,8 @@ extension View {
 // MARK: - Buttons
 
 struct BrutalButtonStyle: ButtonStyle {
-    var fill: Color = .black
-    var foreground: Color = .white
+    var fill: Color = Brand.ink
+    var foreground: Color = Brand.paper
     var shadow: CGFloat = 4
     var compact = false
 
@@ -49,7 +49,7 @@ struct BrutalButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == BrutalButtonStyle {
     static var brutal: BrutalButtonStyle { BrutalButtonStyle() }
-    static func brutal(_ fill: Color, _ foreground: Color = .white, compact: Bool = false) -> BrutalButtonStyle {
+    static func brutal(_ fill: Color, _ foreground: Color = Brand.paper, compact: Bool = false) -> BrutalButtonStyle {
         BrutalButtonStyle(fill: fill, foreground: foreground, compact: compact)
     }
 }
@@ -65,7 +65,7 @@ struct SquareIconButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 14, weight: .black))
-                .foregroundStyle(.black)
+                .foregroundStyle(Brand.ink)
                 .frame(width: size, height: size)
         }
         .buttonStyle(SquarePressStyle())
@@ -89,7 +89,7 @@ struct SquarePressStyle: ButtonStyle {
 
 struct Eyebrow: View {
     let text: String
-    var color: Color = .black.opacity(0.5)
+    var color: Color = Brand.ink.opacity(0.5)
     var body: some View {
         Text(text)
             .font(.display(10))
@@ -106,7 +106,7 @@ struct SectionTitle: View {
             .font(.display(14))
             .textCase(.uppercase)
             .tracking(2)
-            .foregroundStyle(.black)
+            .foregroundStyle(Brand.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 4)
     }
@@ -162,7 +162,7 @@ struct ToastView: View {
             .textCase(.uppercase)
             .tracking(1.4)
             .multilineTextAlignment(.center)
-            .foregroundStyle(toast.isError ? .white : .black)
+            .foregroundStyle(toast.isError ? .white : Brand.pureBlack)
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
             .brutalCard(fill: toast.isError ? Brand.red : Brand.yellow)

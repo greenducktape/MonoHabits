@@ -13,7 +13,7 @@ struct HabitRow: View {
     private var textColor: Color {
         if habit.isCompleted { return Brand.onHabitColor(habit.id) }
         if habit.isSkipped { return Brand.muted }
-        return .black
+        return Brand.ink
     }
 
     var body: some View {
@@ -43,8 +43,8 @@ struct HabitRow: View {
 
     private var checkbox: some View {
         ZStack {
-            Rectangle().fill(habit.isCompleted ? Color.black : (habit.isSkipped ? Brand.skipped : Color.white))
-            Rectangle().strokeBorder(habit.isSkipped ? Color.gray : Color.black, lineWidth: Brand.border)
+            Rectangle().fill(habit.isCompleted ? Brand.pureBlack : (habit.isSkipped ? Brand.skipped : Brand.card))
+            Rectangle().strokeBorder(habit.isSkipped ? Color.gray : Brand.ink, lineWidth: Brand.border)
             if habit.isSkipped {
                 Image(systemName: "xmark")
                     .font(.system(size: 13, weight: .black))
@@ -67,9 +67,9 @@ struct HabitPressStyle: ButtonStyle {
         let p = configuration.isPressed
         configuration.label
             .background(fill.animation(.easeOut(duration: 0.2)))
-            .overlay(Rectangle().strokeBorder(.black, lineWidth: Brand.border))
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
             .offset(x: p ? 2 : 0, y: p ? 2 : 0)
-            .background(Color.black.offset(x: p ? 2 : 4, y: p ? 2 : 4))
+            .background(Brand.ink.offset(x: p ? 2 : 4, y: p ? 2 : 4))
             .animation(.spring(duration: 0.15), value: p)
     }
 }

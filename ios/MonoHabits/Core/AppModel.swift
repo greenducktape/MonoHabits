@@ -35,6 +35,18 @@ final class AppModel {
     }
     var palette: Palette { Palette.named(paletteID) }
 
+    /// "system" | "light" | "dark"
+    var appearance: String = AppGroup.defaults.string(forKey: "appearance") ?? "system" {
+        didSet { AppGroup.defaults.set(appearance, forKey: "appearance") }
+    }
+    var colorScheme: ColorScheme? {
+        switch appearance {
+        case "light": .light
+        case "dark": .dark
+        default: nil
+        }
+    }
+
     var toast: Toast?
 
     var selectedKey: String { Day.key(selectedDate) }
