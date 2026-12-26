@@ -42,6 +42,27 @@ export const PaletteContext = createContext<{
 
 // --- Helpers ---
 
+// Habit schedules: 'daily' or 'weekly:1,3,5' (ISO weekdays, 1 = Mon). Set in the iOS app.
+const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const scheduledDays = (frequency?: string): number[] | null => {
+  if (!frequency || !frequency.startsWith('weekly:')) return null;
+  const days = frequency.slice(7).split(',').map(Number).filter(d => d >= 1 && d <= 7);
+  return days.length === 0 || days.length === 7 ? null : days;
+};
+const isDueOn = (habit: Habit, date: Date) => {
+  const days = scheduledDays(habit.frequency);
+  if (!days) return true;
+  const iso = date.getDay() === 0 ? 7 : date.getDay();
+  return days.includes(iso);
+};
+const scheduleLabel = (frequency?: string) => {
+  const days = scheduledDays(frequency);
+  if (!days) return null;
+  if (days.join() === '1,2,3,4,5') return 'Weekdays';
+  if (days.join() === '6,7') return 'Weekends';
+  return days.map(d => WEEKDAY_NAMES[d - 1]).join(' · ');
+};
+
 const apiFetch = async (path: string, options: RequestInit = {}) => {
   const headers = new Headers(options.headers);
   const token = localStorage.getItem('auth_token');
@@ -575,12 +596,13 @@ const Header = ({ title }: { title: string }) => {
 
 interface HabitItemProps {
   habit: Habit;
+  isDue?: boolean;
   onToggle: (id: number) => void;
   onDelete: (id: number) => void;
   onEdit: (habit: Habit) => void;
 }
 
-const HabitItem: FC<HabitItemProps> = ({ habit, onToggle, onDelete, onEdit }) => {
+const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete, onEdit }) => {
   const x = useMotionValue(0);
   const actionsOpacity = useTransform(x, [-120, -60], [1, 0]);
   const SNAP_THRESHOLD = -60;
@@ -645,7 +667,7 @@ const HabitItem: FC<HabitItemProps> = ({ habit, onToggle, onDelete, onEdit }) =>
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, height: 0 }}
-      className="relative group h-full overflow-hidden"
+      className={cn("relative group h-full overflow-hidden", !isDue && "opacity-50")}
     >
       {/* Background Actions: Edit + Delete */}
       <motion.div
@@ -688,6 +710,11 @@ const HabitItem: FC<HabitItemProps> = ({ habit, onToggle, onDelete, onEdit }) =>
           habit.completed && colorClass !== 'bg-signal-yellow' ? "text-white" : habit.status === 'skipped' ? "text-gray-500 line-through" : "text-black"
         )}>
           {habit.title}
+          {scheduleLabel(habit.frequency) && (
+            <span className="block not-italic font-display text-[9px] uppercase tracking-widest opacity-60 mt-0.5">
+              {isDue ? scheduleLabel(habit.frequency) : `Not today · ${scheduleLabel(habit.frequency)}`}
+            </span>
+          )}
         </span>
 
         <div className={cn(
@@ -1059,7 +1086,9 @@ const TodayScreen = ({ habits, loading, selectedDate, isViewingToday, onPrevDay,
       .catch(e => console.error('Failed to fetch active milestone', e));
   }, []);
 
-  const completedCount = habits.filter((h: Habit) => h.completed).length;
+  // Unscheduled and skipped habits don't count against the day.
+  const dueHabits = habits.filter((h: Habit) => isDueOn(h, selectedDate) && h.status !== 'skipped');
+  const completedCount = dueHabits.filter((h: Habit) => h.completed).length;
 
   return (
     <div className="pb-40 md:pb-32 min-h-screen bg-[#F5F5F0]">
@@ -1090,13 +1119,13 @@ const TodayScreen = ({ habits, loading, selectedDate, isViewingToday, onPrevDay,
           {/* Progress pill */}
           <div className="flex items-center gap-2">
             <span className="text-black font-display text-xs md:text-sm tabular-nums">
-              {completedCount}/{habits.length}
+              {completedCount}/{dueHabits.length}
             </span>
             {habits.length > 0 && (
               <div className="hidden sm:block w-20 h-2 border-2 border-black bg-white overflow-hidden">
                 <div
                   className="h-full bg-black transition-all duration-300"
-                  style={{ width: `${Math.round((completedCount / habits.length) * 100)}%` }}
+                  style={{ width: `${dueHabits.length ? Math.round((completedCount / dueHabits.length) * 100) : 0}%` }}
                 />
               </div>
             )}
@@ -1131,6 +1160,7 @@ const TodayScreen = ({ habits, loading, selectedDate, isViewingToday, onPrevDay,
                   <HabitItem
                     key={habit.id}
                     habit={habit}
+                    isDue={isDueOn(habit, selectedDate)}
                     onToggle={onToggle}
                     onDelete={onDelete}
                     onEdit={onEdit}
