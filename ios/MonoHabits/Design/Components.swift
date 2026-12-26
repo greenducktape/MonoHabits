@@ -152,16 +152,30 @@ struct Toast: Equatable, Identifiable {
     let id = UUID()
     let message: String
     var isError = false
+    var actionLabel: String?
+    var action: (() -> Void)?
+
+    static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
 }
 
 struct ToastView: View {
     let toast: Toast
     var body: some View {
-        Text(toast.message)
+        HStack(spacing: 14) {
+            Text(toast.message)
+                .multilineTextAlignment(.center)
+            if let label = toast.actionLabel, let action = toast.action {
+                Button(action: action) {
+                    Text(label)
+                        .underline()
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
+        }
             .font(.display(11))
             .textCase(.uppercase)
             .tracking(1.4)
-            .multilineTextAlignment(.center)
             .foregroundStyle(toast.isError ? .white : Brand.pureBlack)
             .padding(.horizontal, 18)
             .padding(.vertical, 12)

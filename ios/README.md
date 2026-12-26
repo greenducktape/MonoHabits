@@ -33,8 +33,14 @@ iOS-only extras over the web app:
 - **Widgets**: interactive home-screen list (small/medium/large) + lock-screen progress.
 - **Offline ticks**: ticks made without signal are kept and synced when you're back online
   (also from the widget).
-- **No weekly logout**: the backend's tokens expire after 7 days; the app renews them
-  silently with credentials kept in the Keychain.
+- **No weekly logout**: the app asks for a 365-day token. Against an older backend
+  (7-day tokens) it keeps the password in the Keychain to renew silently; once the
+  backend issues long tokens, the password is no longer stored.
+- **Weekday schedules**: e.g. Gym on Mon/Wed/Fri. Unscheduled habits move to a
+  "Not scheduled today" section and don't count against the day (app + widget).
+- **Reorder**: ↑↓ button on Today. Saved on the server (`PUT /api/habits/order`), or on
+  the device until the backend with ordering is deployed.
+- **Undo** after archiving a habit.
 - **Smart reminder**: says how many habits are left and is skipped once everything is done.
 - **Per-habit stats**: streak (skipped days don't break it), best streak, rate, 20-week grid.
 - **Local-time streaks**: computed on the phone, not in the server's UTC.

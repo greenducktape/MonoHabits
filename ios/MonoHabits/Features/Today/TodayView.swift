@@ -19,10 +19,25 @@ struct TodayView: View {
     @State private var sheet: Sheet?
     @State private var showCalendar = false
     @State private var celebrate = 0
+    @State private var reordering = false
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(title: model.isViewingToday ? "Today" : Day.format(model.selectedDate, "EEE, MMM d"))
+            ScreenHeader(title: model.isViewingToday ? "Today" : Day.format(model.selectedDate, "EEE, MMM d")) {
+                if model.habits.count > 1 {
+                    Button {
+                        withAnimation(.snappy) { reordering.toggle() }
+                    } label: {
+                        if reordering {
+                            Text("Done").font(.display(11)).textCase(.uppercase).tracking(1.2)
+                        } else {
+                            Image(systemName: "arrow.up.arrow.down").font(.system(size: 15, weight: .bold))
+                        }
+                    }
+                    .foregroundStyle(Brand.ink)
+                    .accessibilityLabel(reordering ? "Done reordering" : "Reorder habits")
+                }
+            }
 
             List {
               Group {
@@ -41,35 +56,20 @@ struct TodayView: View {
                     emptyState
                         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 20))
                 } else {
-                    ForEach(model.habits) { habit in
-                        HabitRow(habit: habit) { toggle(habit) }
-                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 9, trailing: 20))
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button { model.archive(habit) } label: { Label("Archive", systemImage: "archivebox") }
-                                    .tint(Brand.red)
-                                Button { sheet = .edit(habit) } label: { Label("Edit", systemImage: "pencil") }
-                                    .tint(Brand.blue)
-                            }
-                            .swipeActions(edge: .leading) {
-                                Button { model.skip(habit) } label: {
-                                    Label(habit.isSkipped ? "Unskip" : "Skip", systemImage: habit.isSkipped ? "arrow.uturn.backward" : "forward.end")
-                                }
-                                .tint(.gray)
-                            }
-                            .contextMenu {
-                                Button { sheet = .stats(habit) } label: { Label("Stats & history", systemImage: "chart.bar.xaxis") }
-                                Button { toggle(habit) } label: {
-                                    Label(habit.isCompleted ? "Mark not done" : "Mark done", systemImage: "checkmark.square")
-                                }
-                                Button { model.skip(habit) } label: {
-                                    Label(habit.isSkipped ? "Unskip" : "Skip \(dateLabel)", systemImage: "forward.end")
-                                }
-                                Button { sheet = .edit(habit) } label: { Label("Rename", systemImage: "pencil") }
-                                Divider()
-                                Button(role: .destructive) { model.archive(habit) } label: {
-                                    Label("Archive", systemImage: "archivebox")
-                                }
-                            }
+                    if reordering {
+                        ForEach(model.habits) { habit in
+                            HabitRow(habit: habit, showSchedule: true) {}
+                                .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 9, trailing: 8))
+                        }
+                        .onMove { model.move(from: $0, to: $1) }
+                    } else {
+                        ForEach(dueToday) { habitRow($0) }
+                        if !notToday.isEmpty {
+                            Eyebrow(text: "Not scheduled \(model.isViewingToday ? "today" : "this day")")
+                                .padding(.top, 14)
+                                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
+                            ForEach(notToday) { habitRow($0).opacity(0.55) }
+                        }
                     }
                 }
 
@@ -93,6 +93,7 @@ struct TodayView: View {
             .scrollContentBackground(.hidden)
             .listRowSpacing(0)
             .environment(\.defaultMinListRowHeight, 0)
+            .environment(\.editMode, .constant(reordering ? .active : .inactive))
             .refreshable { await model.loadHabits(showSpinner: false) }
             .animation(.snappy, value: model.habits.map(\.id))
         }
@@ -117,8 +118,48 @@ struct TodayView: View {
                 try? await Task.sleep(for: .seconds(1.5))
                 if let h = model.habits.first(where: { $0.id == id }) { sheet = .stats(h) }
             }
+            let editID = UserDefaults.standard.integer(forKey: "debug_edit_habit")
+            if editID > 0 {
+                try? await Task.sleep(for: .seconds(1.5))
+                if let h = model.habits.first(where: { $0.id == editID }) { sheet = .edit(h) }
+            }
         }
         #endif
+    }
+
+
+    private var dueToday: [Habit] { model.habits.filter { $0.isDue(on: model.selectedDate) } }
+    private var notToday: [Habit] { model.habits.filter { !$0.isDue(on: model.selectedDate) } }
+
+    private func habitRow(_ habit: Habit) -> some View {
+        HabitRow(habit: habit, showSchedule: true) { toggle(habit) }
+            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 9, trailing: 20))
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button { model.archive(habit) } label: { Label("Archive", systemImage: "archivebox") }
+                    .tint(Brand.red)
+                Button { sheet = .edit(habit) } label: { Label("Edit", systemImage: "pencil") }
+                    .tint(Brand.blue)
+            }
+            .swipeActions(edge: .leading) {
+                Button { model.skip(habit) } label: {
+                    Label(habit.isSkipped ? "Unskip" : "Skip", systemImage: habit.isSkipped ? "arrow.uturn.backward" : "forward.end")
+                }
+                .tint(.gray)
+            }
+            .contextMenu {
+                Button { sheet = .stats(habit) } label: { Label("Stats & history", systemImage: "chart.bar.xaxis") }
+                Button { toggle(habit) } label: {
+                    Label(habit.isCompleted ? "Mark not done" : "Mark done", systemImage: "checkmark.square")
+                }
+                Button { model.skip(habit) } label: {
+                    Label(habit.isSkipped ? "Unskip" : "Skip \(dateLabel)", systemImage: "forward.end")
+                }
+                Button { sheet = .edit(habit) } label: { Label("Edit name & days", systemImage: "pencil") }
+                Divider()
+                Button(role: .destructive) { model.archive(habit) } label: {
+                    Label("Archive", systemImage: "archivebox")
+                }
+            }
     }
 
     private var dateLabel: String {

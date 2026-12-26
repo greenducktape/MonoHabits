@@ -51,7 +51,7 @@ struct CompleteHabitIntent: AppIntent {
         SnapshotStore.save(DaySnapshot(date: today, habits: habits))
         WidgetCenter.shared.reloadAllTimelines()
 
-        let left = habits.filter { !$0.isCompleted && !$0.isSkipped }.count
+        let left = habits.due(on: Date()).filter { !$0.isCompleted }.count
         return .result(dialog: left == 0 ? "\(habit.title) done. That's everything for today!"
                                          : "\(habit.title) done. \(left) left today.")
     }

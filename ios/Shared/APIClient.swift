@@ -99,13 +99,13 @@ final class APIClient {
 
     @discardableResult
     func login(email: String, password: String) async throws -> AuthResponse {
-        let res: AuthResponse = try await call("POST", "api/auth/login", body: ["email": email, "password": password])
+        let res: AuthResponse = try await call("POST", "api/auth/login", body: ["email": email, "password": password, "client": "ios"])
         store(res, email: email, password: password)
         return res
     }
 
     func register(email: String, password: String) async throws -> AuthResponse {
-        let res: AuthResponse = try await call("POST", "api/auth/register", body: ["email": email, "password": password])
+        let res: AuthResponse = try await call("POST", "api/auth/register", body: ["email": email, "password": password, "client": "ios"])
         store(res, email: email, password: password)
         return res
     }
@@ -127,7 +127,22 @@ final class APIClient {
         guard let token = res.token else { return }
         SecureStore.set(token, for: .token)
         SecureStore.set(email.lowercased().trimmingCharacters(in: .whitespaces), for: .email)
-        SecureStore.set(password, for: .password)
+        // Servers that issue long-lived app tokens (365 d) don't need the password
+        // for silent renewal, so it isn't kept. Older servers issue 7-day tokens.
+        let lifetime = Self.tokenLifetime(token) ?? 0
+        SecureStore.set(lifetime > 30 * 86_400 ? nil : password, for: .password)
+    }
+
+    /// Seconds between a JWT's `iat` and `exp`, if readable.
+    static func tokenLifetime(_ jwt: String) -> TimeInterval? {
+        let parts = jwt.split(separator: ".")
+        guard parts.count >= 2 else { return nil }
+        var b64 = String(parts[1]).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        b64 += String(repeating: "=", count: (4 - b64.count % 4) % 4)
+        guard let data = Data(base64Encoded: b64),
+              let claims = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let iat = claims["iat"] as? Double, let exp = claims["exp"] as? Double else { return nil }
+        return exp - iat
     }
 
     private func renewSession() async throws -> Bool {
@@ -152,9 +167,19 @@ final class APIClient {
         try await call("GET", "api/habits/archived")
     }
 
-    func createHabit(title: String) async throws -> Int {
-        let res: CreatedResponse = try await call("POST", "api/habits", body: ["title": title, "frequency": "daily"])
+    func createHabit(title: String, frequency: String = "daily") async throws -> Int {
+        let res: CreatedResponse = try await call("POST", "api/habits", body: ["title": title, "frequency": frequency])
         return res.id
+    }
+
+    /// Returns false when the server doesn't support ordering yet (older deploy).
+    func reorderHabits(_ ids: [Int]) async throws -> Bool {
+        do {
+            try await fire("PUT", "api/habits/order", body: ["ids": ids])
+            return true
+        } catch let e as APIError where e.status == 404 || e.status == 400 {
+            return false
+        }
     }
 
     func updateHabit(id: Int, title: String, frequency: String) async throws {

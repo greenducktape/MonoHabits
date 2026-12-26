@@ -8,6 +8,8 @@ struct HabitEditorSheet: View {
     let dateLabel: String
 
     @State private var title = ""
+    /// Empty = every day. Otherwise ISO weekdays (1 = Mon).
+    @State private var days: Set<Int> = []
     @State private var saving = false
     @State private var confirmArchive = false
     @FocusState private var focused: Bool
@@ -50,6 +52,9 @@ struct HabitEditorSheet: View {
                 suggestions
             }
 
+            schedulePicker
+                .padding(.top, 22)
+
             Spacer(minLength: 24)
 
             VStack(spacing: 14) {
@@ -77,11 +82,12 @@ struct HabitEditorSheet: View {
         .padding(24)
         .padding(.top, 8)
         .background(Brand.paper)
-        .presentationDetents(habit == nil ? [.height(440), .large] : [.height(470), .large])
+        .presentationDetents(habit == nil ? [.height(540), .large] : [.height(570), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(0)
         .onAppear {
             title = habit?.title ?? ""
+            days = habit?.scheduledDays ?? []
             focused = true
         }
         .confirmationDialog("Archive “\(habit?.title ?? "")”?", isPresented: $confirmArchive, titleVisibility: .visible) {
@@ -92,6 +98,45 @@ struct HabitEditorSheet: View {
         } message: {
             Text("History is kept. You can restore it from Settings.")
         }
+    }
+
+    private var schedulePicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Eyebrow(text: "Repeat")
+                Spacer()
+                Text(days.isEmpty ? "Every day" : Schedule.label(Schedule.frequency(for: days)) ?? "Every day")
+                    .font(.serif(16))
+                    .foregroundStyle(Brand.ink.opacity(0.6))
+            }
+            HStack(spacing: 6) {
+                ForEach(1...7, id: \.self) { d in
+                    let on = days.isEmpty || days.contains(d)
+                    Button {
+                        toggleDay(d)
+                    } label: {
+                        Text(Schedule.shortNames[d - 1])
+                            .font(.display(13))
+                            .foregroundStyle(on ? Brand.paper : Brand.ink.opacity(0.5))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 40)
+                            .background(on ? Brand.ink : Brand.card)
+                            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Schedule.names[d - 1])
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .sensoryFeedback(.selection, trigger: days)
+        }
+    }
+
+    private func toggleDay(_ d: Int) {
+        var set = days.isEmpty ? Set(1...7) : days
+        if set.contains(d) { set.remove(d) } else { set.insert(d) }
+        // All 7 (or none) means every day.
+        days = (set.count == 7 || set.isEmpty) ? [] : set
     }
 
     private var suggestions: some View {
@@ -119,10 +164,11 @@ struct HabitEditorSheet: View {
         guard !trimmed.isEmpty, !saving else { return }
         saving = true
         Task {
+            let schedule: Set<Int>? = days.isEmpty ? nil : days
             if let habit {
-                await model.rename(habit, to: trimmed)
+                await model.update(habit, title: trimmed, days: schedule)
             } else {
-                await model.addHabit(title: trimmed)
+                await model.addHabit(title: trimmed, days: schedule)
             }
             saving = false
             dismiss()

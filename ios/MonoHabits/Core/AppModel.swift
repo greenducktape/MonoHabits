@@ -51,8 +51,10 @@ final class AppModel {
 
     var selectedKey: String { Day.key(selectedDate) }
     var isViewingToday: Bool { Day.isToday(selectedDate) }
-    var completedCount: Int { habits.filter(\.isCompleted).count }
-    var dueCount: Int { habits.filter { !$0.isSkipped }.count }
+    /// Habits that count today: scheduled for the selected day and not skipped.
+    var dueHabits: [Habit] { habits.due(on: selectedDate) }
+    var completedCount: Int { dueHabits.filter(\.isCompleted).count }
+    var dueCount: Int { dueHabits.count }
 
     // MARK: - Lifecycle
 
@@ -131,7 +133,7 @@ final class AppModel {
         do {
             let fresh = try await api.habits(on: key)
             guard key == selectedKey else { return } // user moved on to another day
-            habits = PendingChanges.overlay(fresh, date: key)
+            habits = applyLocalOrder(PendingChanges.overlay(fresh, date: key))
             persistSnapshot()
             if key == Day.todayKey { MonoHabitShortcuts.updateAppShortcutParameters() }
         } catch {
@@ -226,29 +228,66 @@ final class AppModel {
         persistSnapshot()
     }
 
-    func addHabit(title: String) async {
+    func addHabit(title: String, days: Set<Int>? = nil) async {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
+        let frequency = Schedule.frequency(for: days)
         do {
-            let id = try await api.createHabit(title: String(clean.prefix(100)))
-            habits.insert(Habit(id: id, title: clean), at: 0)
+            let id = try await api.createHabit(title: String(clean.prefix(100)), frequency: frequency)
+            habits.insert(Habit(id: id, title: clean, frequency: frequency), at: 0)
             persistSnapshot()
         } catch {
             handle(error)
         }
     }
 
-    func rename(_ habit: Habit, to title: String) async {
+    func update(_ habit: Habit, title: String, days: Set<Int>?) async {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty, clean != habit.title else { return }
-        if let i = habits.firstIndex(where: { $0.id == habit.id }) { habits[i].title = clean }
+        let frequency = Schedule.frequency(for: days)
+        guard !clean.isEmpty, clean != habit.title || frequency != habit.frequency else { return }
+        if let i = habits.firstIndex(where: { $0.id == habit.id }) {
+            habits[i].title = clean
+            habits[i].frequency = frequency
+        }
         do {
-            try await api.updateHabit(id: habit.id, title: String(clean.prefix(100)), frequency: habit.frequency)
+            try await api.updateHabit(id: habit.id, title: String(clean.prefix(100)), frequency: frequency)
             persistSnapshot()
         } catch {
-            if let i = habits.firstIndex(where: { $0.id == habit.id }) { habits[i].title = habit.title }
+            if let i = habits.firstIndex(where: { $0.id == habit.id }) { habits[i] = habit }
             handle(error)
         }
+    }
+
+    // MARK: - Ordering
+
+    private static let localOrderKey = "habit_order"
+
+    /// Drag-to-reorder. Saved on the server when it supports ordering,
+    /// otherwise kept on this device until the backend is updated.
+    func move(from source: IndexSet, to destination: Int) {
+        habits.move(fromOffsets: source, toOffset: destination)
+        persistSnapshot()
+        let ids = habits.map(\.id)
+        Task {
+            do {
+                let saved = try await api.reorderHabits(ids)
+                AppGroup.defaults.set(saved ? nil : ids, forKey: Self.localOrderKey)
+            } catch {
+                AppGroup.defaults.set(ids, forKey: Self.localOrderKey)
+                handle(error, silent: true)
+            }
+        }
+    }
+
+    /// Only used while the server returns no sort_order (older backend).
+    private func applyLocalOrder(_ list: [Habit]) -> [Habit] {
+        guard list.allSatisfy({ $0.sortOrder == nil }),
+              let order = AppGroup.defaults.array(forKey: Self.localOrderKey) as? [Int] else { return list }
+        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        // Habits not in the saved order (new ones) stay on top, in server order.
+        let unknown = list.filter { rank[$0.id] == nil }
+        let known = list.filter { rank[$0.id] != nil }.sorted { rank[$0.id]! < rank[$1.id]! }
+        return unknown + known
     }
 
     func archive(_ habit: Habit) {
@@ -258,7 +297,10 @@ final class AppModel {
         Task {
             do {
                 try await api.archiveHabit(id: habit.id)
-                show("Archived “\(habit.title)”")
+                show("Archived “\(habit.title)”", action: ("Undo", { [weak self] in
+                    guard let self else { return }
+                    Task { await self.restore(habit) }
+                }))
             } catch {
                 habits = backup
                 persistSnapshot()
@@ -393,11 +435,12 @@ final class AppModel {
 
     // MARK: - Feedback
 
-    func show(_ message: String, isError: Bool = false) {
-        let t = Toast(message: message, isError: isError)
+    func show(_ message: String, isError: Bool = false, action: (String, () -> Void)? = nil) {
+        var t = Toast(message: message, isError: isError)
+        if let action { t.actionLabel = action.0; t.action = action.1 }
         withAnimation(.spring(duration: 0.3)) { toast = t }
         Task {
-            try? await Task.sleep(for: .seconds(isError ? 3.5 : 2.2))
+            try? await Task.sleep(for: .seconds(action != nil ? 4.5 : isError ? 3.5 : 2.2))
             if toast?.id == t.id { withAnimation { toast = nil } }
         }
     }

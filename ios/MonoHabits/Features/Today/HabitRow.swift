@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HabitRow: View {
     let habit: Habit
+    var showSchedule = false
     let onTap: () -> Void
 
     private var fill: Color {
@@ -19,12 +20,21 @@ struct HabitRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 12) {
-                Text(habit.title)
-                    .font(.serif(22))
-                    .strikethrough(habit.isSkipped, color: Brand.muted)
-                    .foregroundStyle(textColor)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(habit.title)
+                        .font(.serif(22))
+                        .strikethrough(habit.isSkipped, color: Brand.muted)
+                        .multilineTextAlignment(.leading)
+                    if showSchedule, let label = Schedule.label(habit.frequency) {
+                        Text(label)
+                            .font(.display(8))
+                            .textCase(.uppercase)
+                            .tracking(1.2)
+                            .opacity(0.6)
+                    }
+                }
+                .foregroundStyle(textColor)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 checkbox
             }
             .padding(.horizontal, 16)

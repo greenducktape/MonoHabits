@@ -15,8 +15,8 @@ struct TodayHabitsView: View {
     let family: WidgetFamily
 
     private var habits: [Habit] { entry.snapshot?.habits ?? [] }
-    private var done: Int { habits.filter(\.isCompleted).count }
-    private var due: Int { habits.filter { !$0.isSkipped }.count }
+    private var done: Int { entry.snapshot?.completedCount ?? 0 }
+    private var due: Int { entry.snapshot?.dueCount ?? 0 }
 
     private var capacity: Int {
         switch family {
@@ -49,7 +49,9 @@ struct TodayHabitsView: View {
 
     /// Open habits first so the ones you still need are always visible.
     private var sorted: [Habit] {
-        habits.filter { !$0.isCompleted && !$0.isSkipped } + habits.filter(\.isCompleted) + habits.filter(\.isSkipped)
+        let key = entry.snapshot?.date ?? Day.todayKey
+        let scheduled = habits.filter { $0.isDue(onKey: key) }
+        return scheduled.filter { !$0.isCompleted && !$0.isSkipped } + scheduled.filter(\.isCompleted) + scheduled.filter(\.isSkipped)
     }
 
     private var header: some View {

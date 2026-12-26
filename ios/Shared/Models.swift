@@ -36,6 +36,8 @@ struct Habit: Codable, Identifiable, Hashable {
     var title: String
     var frequency: String
     var status: HabitStatus?
+    /// Server-side position (nil on backends without sort_order).
+    var sortOrder: Int?
 
     var isCompleted: Bool { status == .completed }
     var isSkipped: Bool { status == .skipped }
@@ -47,11 +49,12 @@ struct Habit: Codable, Identifiable, Hashable {
         self.status = status
     }
 
-    enum CodingKeys: String, CodingKey { case id, title, frequency, status }
+    enum CodingKeys: String, CodingKey { case id, title, frequency, status, sortOrder = "sort_order" }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.flexInt(.id)
+        sortOrder = c.flexIntIfPresent(.sortOrder)
         title = (try? c.decode(String.self, forKey: .title)) ?? ""
         frequency = (try? c.decode(String.self, forKey: .frequency)) ?? "daily"
         if let raw = try? c.decodeIfPresent(String.self, forKey: .status) {
@@ -84,6 +87,50 @@ struct CreatedResponse: Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.flexInt(.id)
     }
+}
+
+// MARK: - Schedules
+
+/// ISO weekdays: 1 = Monday … 7 = Sunday. Stored as "daily" or "weekly:1,3,5".
+enum Schedule {
+    static let shortNames = ["M", "T", "W", "T", "F", "S", "S"]
+    static let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    static func days(from frequency: String) -> Set<Int>? {
+        guard frequency.hasPrefix("weekly:") else { return nil }
+        let days = Set(frequency.dropFirst(7).split(separator: ",").compactMap { Int($0) }.filter { (1...7).contains($0) })
+        return days.isEmpty || days.count == 7 ? nil : days
+    }
+
+    static func frequency(for days: Set<Int>?) -> String {
+        guard let days, !days.isEmpty, days.count < 7 else { return "daily" }
+        return "weekly:" + days.sorted().map(String.init).joined(separator: ",")
+    }
+
+    static func label(_ frequency: String) -> String? {
+        guard let days = days(from: frequency) else { return nil }
+        if days == [1, 2, 3, 4, 5] { return "Weekdays" }
+        if days == [6, 7] { return "Weekends" }
+        return days.sorted().map { names[$0 - 1] }.joined(separator: " · ")
+    }
+}
+
+extension Habit {
+    var scheduledDays: Set<Int>? { Schedule.days(from: frequency) }
+
+    func isDue(on date: Date) -> Bool {
+        guard let days = scheduledDays else { return true }
+        return days.contains(Day.weekdayIndex(date) + 1)
+    }
+
+    func isDue(onKey key: String) -> Bool {
+        Day.date(key).map(isDue(on:)) ?? true
+    }
+}
+
+extension Array where Element == Habit {
+    /// Habits that count for `date`: scheduled that day and not skipped.
+    func due(on date: Date) -> [Habit] { filter { $0.isDue(on: date) && !$0.isSkipped } }
 }
 
 // MARK: - Stats
