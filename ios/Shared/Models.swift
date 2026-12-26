@@ -188,12 +188,15 @@ struct DayCompletion: Decodable, Hashable {
 struct DayDetail: Decodable {
     let completions: [DayCompletion]
     let monthTotal: Int
+    /// Newer backends: denominator for this day (excludes unscheduled habits).
+    let dayTotal: Int?
 
-    enum CodingKeys: String, CodingKey { case completions, monthTotal }
+    enum CodingKeys: String, CodingKey { case completions, monthTotal, dayTotal }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         completions = (try? c.decode([DayCompletion].self, forKey: .completions)) ?? []
         monthTotal = c.flexIntIfPresent(.monthTotal) ?? 0
+        dayTotal = c.flexIntIfPresent(.dayTotal)
     }
 }
 

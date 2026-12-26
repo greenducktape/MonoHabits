@@ -20,7 +20,7 @@ struct DayDetailSheet: View {
                 Spacer()
                 if let detail {
                     let done = detail.completions.filter { $0.status == .completed }.count
-                    let total = max(detail.monthTotal, detail.completions.count)
+                    let total = max(detail.dayTotal ?? detail.monthTotal, detail.completions.count)
                     Text("\(done)/\(total)")
                         .font(.display(16))
                         .monospacedDigit()

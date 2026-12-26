@@ -71,6 +71,20 @@ const normalizeFrequency = (raw: unknown): string => {
   return days.length === 7 ? 'daily' : `weekly:${days.join(',')}`;
 };
 
+// Whether a habit with this frequency is scheduled on a YYYY-MM-DD date.
+const isDueOn = (frequency: unknown, date: string): boolean => {
+  if (typeof frequency !== 'string' || !frequency.startsWith('weekly:')) return true;
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = Sun
+  const iso = dow === 0 ? 7 : dow;
+  return frequency.slice(7).split(',').map(Number).includes(iso);
+};
+
+// Weekly-scheduled habits per month, so unscheduled days can be taken out of
+// the month's denominator.
+const WEEKLY_HABITS_PER_MONTH_SQL = `SELECT DISTINCT SUBSTR(c.date, 1, 7) as month, c.habit_id, h.frequency
+  FROM completions c JOIN habits h ON c.habit_id = h.id
+  WHERE c.user_id = $1 AND h.frequency LIKE 'weekly:%'`;
+
 const VALID_MILESTONE_STATUSES = new Set(['locked', 'active', 'completed']);
 
 export const createApp = async () => {
@@ -420,7 +434,7 @@ export const createApp = async () => {
 
   app.get('/api/stats', requireAuth, async (req: any, res) => {
     // Run all independent queries in parallel
-    const [heatmapResult, habitsResult, lastCompletionResult, aggregatesResult, habitsPerMonthResult] = await Promise.all([
+    const [heatmapResult, habitsResult, lastCompletionResult, aggregatesResult, habitsPerMonthResult, weeklyResult] = await Promise.all([
       // Per-day completed count (heatmap data)
       db.query(
         `SELECT date,
@@ -456,6 +470,7 @@ export const createApp = async () => {
          FROM completions WHERE user_id = $1 GROUP BY SUBSTR(date, 1, 7)`,
         [req.user.id]
       ),
+      db.query(WEEKLY_HABITS_PER_MONTH_SQL, [req.user.id]),
     ]);
 
     const agg = aggregatesResult.rows[0] || {};
@@ -493,10 +508,21 @@ export const createApp = async () => {
     // Fallback for months with zero completions (e.g. brand-new user)
     const activeHabitCount = habitsResult.rows.length || 1;
 
+    // month → frequencies of weekly-scheduled habits tracked that month
+    const weeklyByMonth = new Map<string, string[]>();
+    for (const r of weeklyResult.rows) {
+      const m = String(r.month);
+      weeklyByMonth.set(m, [...(weeklyByMonth.get(m) ?? []), String(r.frequency)]);
+    }
+
     const heatmapWithTotal = heatmapResult.rows.map((row: any) => {
-      const month = String(row.date).slice(0, 7);
-      const total = monthCountMap.get(month) || activeHabitCount;
-      return { date: row.date, count: Number(row.count), total };
+      const date = String(row.date);
+      const month = date.slice(0, 7);
+      const count = Number(row.count);
+      // Same month rule as before, minus weekly habits not scheduled on this weekday.
+      const notDue = (weeklyByMonth.get(month) ?? []).filter(f => !isDueOn(f, date)).length;
+      const total = Math.max((monthCountMap.get(month) || activeHabitCount) - notDue, count, 1);
+      return { date: row.date, count, total };
     });
 
     const completionRate = totalRecords > 0 ? Math.round((totalCompleted / totalRecords) * 100) : 0;
@@ -750,7 +776,7 @@ export const createApp = async () => {
     }
     try {
       const month = date.slice(0, 7);
-      const [dayResult, monthCountResult] = await Promise.all([
+      const [dayResult, monthCountResult, weeklyResult] = await Promise.all([
         // Only habits actually logged on this date
         db.query(
           `SELECT h.title, c.status
@@ -765,10 +791,16 @@ export const createApp = async () => {
            WHERE user_id = $1 AND SUBSTR(date, 1, 7) = $2`,
           [req.user.id, month]
         ),
+        db.query(WEEKLY_HABITS_PER_MONTH_SQL, [req.user.id]),
       ]);
+      const monthTotal = Number(monthCountResult.rows[0]?.count || 0);
+      const notDue = weeklyResult.rows.filter((r: any) => String(r.month) === month && !isDueOn(r.frequency, date)).length;
+      const done = dayResult.rows.filter((r: any) => r.status === 'completed').length;
       res.json({
         completions: dayResult.rows,
-        monthTotal: Number(monthCountResult.rows[0]?.count || 0),
+        monthTotal,
+        // Denominator for this specific day (excludes habits not scheduled that weekday).
+        dayTotal: Math.max(monthTotal - notDue, done),
       });
     } catch (err) {
       console.error('GET /api/completions/:date error:', err);
