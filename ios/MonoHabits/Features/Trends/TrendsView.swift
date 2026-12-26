@@ -52,7 +52,6 @@ struct TrendsView: View {
             .refreshable { await model.loadStatsIfNeeded(force: true) }
         }
         .background(Brand.paper)
-        .task { await model.loadStatsIfNeeded() }
         .onAppear { Task { await model.loadStatsIfNeeded() } }
         .sheet(item: $selectedDay) { DayDetailSheet(date: $0.id) }
         .onChange(of: range) { _, _ in anchor = Date() }
