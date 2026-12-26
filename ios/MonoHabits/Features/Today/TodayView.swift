@@ -20,6 +20,7 @@ struct TodayView: View {
     @State private var showCalendar = false
     @State private var celebrate = 0
     @State private var reordering = false
+    @State private var showInactive = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -69,6 +70,31 @@ struct TodayView: View {
                                 .padding(.top, 14)
                                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
                             ForEach(notToday) { habitRow($0).opacity(0.55) }
+                        }
+                        if !inactive.isEmpty {
+                            Button {
+                                withAnimation(.snappy) { showInactive.toggle() }
+                            } label: {
+                                HStack {
+                                    Eyebrow(text: "Inactive · \(inactive.count)")
+                                    Image(systemName: showInactive ? "chevron.up" : "chevron.down")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(Brand.ink.opacity(0.5))
+                                    Spacer()
+                                    if showInactive {
+                                        Text("Tick one to bring it back")
+                                            .font(.serif(14))
+                                            .foregroundStyle(Brand.ink.opacity(0.5))
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 14)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
+                            if showInactive {
+                                ForEach(inactive) { habitRow($0).opacity(0.45) }
+                            }
                         }
                     }
                 }
@@ -128,8 +154,9 @@ struct TodayView: View {
     }
 
 
-    private var dueToday: [Habit] { model.habits.filter { $0.isDue(on: model.selectedDate) } }
-    private var notToday: [Habit] { model.habits.filter { !$0.isDue(on: model.selectedDate) } }
+    private var dueToday: [Habit] { model.habits.filter { !$0.isInactive && $0.isDue(on: model.selectedDate) } }
+    private var notToday: [Habit] { model.habits.filter { !$0.isInactive && !$0.isDue(on: model.selectedDate) } }
+    private var inactive: [Habit] { model.habits.filter(\.isInactive) }
 
     private func habitRow(_ habit: Habit) -> some View {
         HabitRow(habit: habit, showSchedule: true) { toggle(habit) }

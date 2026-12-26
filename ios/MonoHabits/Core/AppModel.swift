@@ -223,6 +223,7 @@ final class AppModel {
     private func mutate(_ id: Int, status: HabitStatus?) {
         guard let i = habits.firstIndex(where: { $0.id == id }) else { return }
         habits[i].status = status
+        if status != nil { habits[i].isInactive = false } // logging revives it
         statsStale = true
         HabitHistory.invalidate()
         persistSnapshot()

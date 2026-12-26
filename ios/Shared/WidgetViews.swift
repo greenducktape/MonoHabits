@@ -50,7 +50,7 @@ struct TodayHabitsView: View {
     /// Open habits first so the ones you still need are always visible.
     private var sorted: [Habit] {
         let key = entry.snapshot?.date ?? Day.todayKey
-        let scheduled = habits.filter { $0.isDue(onKey: key) }
+        let scheduled = habits.filter { $0.isDue(onKey: key) && !$0.isInactive }
         return scheduled.filter { !$0.isCompleted && !$0.isSkipped } + scheduled.filter(\.isCompleted) + scheduled.filter(\.isSkipped)
     }
 

@@ -160,7 +160,7 @@ final class APIClient {
     // MARK: - Habits
 
     func habits(on date: String) async throws -> [Habit] {
-        try await call("GET", "api/habits?date=\(date)")
+        try await call("GET", "api/habits?date=\(date)&include_inactive=1")
     }
 
     func archivedHabits() async throws -> [Habit] {

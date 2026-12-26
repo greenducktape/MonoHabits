@@ -38,6 +38,8 @@ struct Habit: Codable, Identifiable, Hashable {
     var status: HabitStatus?
     /// Server-side position (nil on backends without sort_order).
     var sortOrder: Int?
+    /// Not touched for 30+ days; the server hides these unless asked.
+    var isInactive = false
 
     var isCompleted: Bool { status == .completed }
     var isSkipped: Bool { status == .skipped }
@@ -49,12 +51,13 @@ struct Habit: Codable, Identifiable, Hashable {
         self.status = status
     }
 
-    enum CodingKeys: String, CodingKey { case id, title, frequency, status, sortOrder = "sort_order" }
+    enum CodingKeys: String, CodingKey { case id, title, frequency, status, sortOrder = "sort_order", isInactive = "inactive" }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.flexInt(.id)
         sortOrder = c.flexIntIfPresent(.sortOrder)
+        isInactive = (try? c.decode(Bool.self, forKey: .isInactive)) ?? false
         title = (try? c.decode(String.self, forKey: .title)) ?? ""
         frequency = (try? c.decode(String.self, forKey: .frequency)) ?? "daily"
         if let raw = try? c.decodeIfPresent(String.self, forKey: .status) {
@@ -130,7 +133,7 @@ extension Habit {
 
 extension Array where Element == Habit {
     /// Habits that count for `date`: scheduled that day and not skipped.
-    func due(on date: Date) -> [Habit] { filter { $0.isDue(on: date) && !$0.isSkipped } }
+    func due(on date: Date) -> [Habit] { filter { $0.isDue(on: date) && !$0.isSkipped && !$0.isInactive } }
 }
 
 // MARK: - Stats

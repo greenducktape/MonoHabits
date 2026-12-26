@@ -217,12 +217,8 @@ export const createApp = async () => {
 
   // API Routes
   app.get('/api/health', (req, res) => {
-    res.json({
-      status: 'ok',
-      env: process.env.NODE_ENV,
-      cwd: process.cwd(),
-      dirname: __dirname
-    });
+    // Don't expose server paths publicly.
+    res.json({ status: 'ok' });
   });
 
   app.get('/api/habits', requireAuth, async (req: any, res) => {
@@ -255,17 +251,23 @@ export const createApp = async () => {
         thresholdDateStr = d.toISOString().split('T')[0];
       }
 
+      // Habits untouched for 30+ days (relative to the latest activity) are
+      // "inactive". By default they're hidden; ?include_inactive=1 returns them
+      // flagged so clients can offer them instead of losing them silently.
+      const includeInactive = req.query.include_inactive === '1';
+      const isActive = (h: any) => {
+        if (!thresholdDateStr) return true;
+        const lastDate = lastCompletionMap.get(h.id);
+        if (!lastDate) return true;
+        return lastDate >= thresholdDateStr;
+      };
       const habits = habitsResult.rows
-        .filter((h: any) => {
-          if (!thresholdDateStr) return true;
-          const lastDate = lastCompletionMap.get(h.id);
-          if (!lastDate) return true;
-          return lastDate >= thresholdDateStr;
-        })
+        .filter((h: any) => includeInactive || isActive(h))
         .map((h: any) => ({
           ...h,
           completed: completionsMap.get(h.id) === 'completed',
-          status: completionsMap.get(h.id) || null
+          status: completionsMap.get(h.id) || null,
+          ...(includeInactive ? { inactive: !isActive(h) } : {}),
         }));
 
       res.json(habits);
