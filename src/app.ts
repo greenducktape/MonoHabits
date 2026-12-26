@@ -58,6 +58,19 @@ const AUTH_COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000
 };
 
+// Native clients (the iOS app) get long-lived tokens so users aren't logged
+// out every week; the browser keeps the 7-day cookie session.
+const tokenLifetime = (body: any) => (body?.client === 'ios' ? '365d' : '7d');
+
+// Habit frequency: 'daily' or 'weekly:<days>' with ISO weekdays 1=Mon … 7=Sun.
+const normalizeFrequency = (raw: unknown): string => {
+  if (typeof raw !== 'string') return 'daily';
+  const m = /^weekly:([1-7](,[1-7])*)$/.exec(raw.trim());
+  if (!m) return 'daily';
+  const days = [...new Set(m[1].split(',').map(Number))].sort();
+  return days.length === 7 ? 'daily' : `weekly:${days.join(',')}`;
+};
+
 const VALID_MILESTONE_STATUSES = new Set(['locked', 'active', 'completed']);
 
 export const createApp = async () => {
@@ -100,7 +113,7 @@ export const createApp = async () => {
       );
 
       const userId = result.lastInsertRowid || result.rows[0]?.id;
-      const authToken = jwt.sign({ id: userId, email: normalizedEmail }, JWT_SECRET, { expiresIn: '7d' });
+      const authToken = jwt.sign({ id: userId, email: normalizedEmail }, JWT_SECRET, { expiresIn: tokenLifetime(req.body) });
       res.cookie('auth_token', authToken, AUTH_COOKIE_OPTIONS);
 
       res.json({ success: true, user: { id: userId, email: normalizedEmail, recoveryCode }, token: authToken });
@@ -125,7 +138,7 @@ export const createApp = async () => {
         return res.status(401).json({ error: 'Invalid email or password' });
       }
 
-      const authToken = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+      const authToken = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: tokenLifetime(req.body) });
       res.cookie('auth_token', authToken, AUTH_COOKIE_OPTIONS);
 
       res.json({ success: true, user: { id: user.id, email: user.email, name: user.name }, token: authToken });
@@ -211,7 +224,7 @@ export const createApp = async () => {
 
       // Run all 4 queries in parallel
       const [habitsResult, maxDateResult, lastCompletionResult, completionsResult] = await Promise.all([
-        db.query('SELECT * FROM habits WHERE archived = 0 AND user_id = $1 ORDER BY created_at DESC', [req.user.id]),
+        db.query('SELECT * FROM habits WHERE archived = 0 AND user_id = $1 ORDER BY sort_order ASC, created_at DESC', [req.user.id]),
         db.query('SELECT MAX(date) as max_date FROM completions WHERE user_id = $1', [req.user.id]),
         db.query('SELECT habit_id, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id', [req.user.id]),
         db.query('SELECT habit_id, status FROM completions WHERE date = $1 AND user_id = $2', [targetDate, req.user.id]),
@@ -267,33 +280,56 @@ export const createApp = async () => {
 
   app.post('/api/habits', requireAuth, async (req: any, res) => {
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
-    const { frequency } = req.body;
+    const frequency = normalizeFrequency(req.body.frequency);
     if (!title) return res.status(400).json({ error: 'Title is required' });
     if (title.length > 100) return res.status(400).json({ error: 'Title must be 100 characters or less' });
 
     try {
+      // New habits go to the top of the list.
+      const minResult = await db.query('SELECT MIN(sort_order) as min_order FROM habits WHERE user_id = $1', [req.user.id]);
+      const sortOrder = Number(minResult.rows[0]?.min_order ?? 0) - 1;
       const result = await db.query(
-        'INSERT INTO habits (user_id, title, frequency) VALUES ($1, $2, $3) RETURNING id',
-        [req.user.id, title, frequency || 'daily']
+        'INSERT INTO habits (user_id, title, frequency, sort_order) VALUES ($1, $2, $3, $4) RETURNING id',
+        [req.user.id, title, frequency, sortOrder]
       );
 
       const newId = result.lastInsertRowid || result.rows[0]?.id;
-      res.json({ id: newId, title, frequency: frequency || 'daily', completed: false });
+      res.json({ id: newId, title, frequency, completed: false });
     } catch (error) {
       console.error('Database error during habit creation:', error);
       res.status(500).json({ error: 'Internal server error' });
     }
   });
 
+  // Reorder: body { ids: [habitId, ...] } in the desired order.
+  // Registered before /api/habits/:id so "order" isn't taken as an id.
+  app.put('/api/habits/order', requireAuth, async (req: any, res) => {
+    const ids: number[] = Array.isArray(req.body.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : [];
+    if (ids.length === 0 || ids.length > 500) return res.status(400).json({ error: 'ids must be a non-empty array' });
+    try {
+      const cases = ids.map((_, i) => `WHEN $${i + 2} THEN ${i}`).join(' ');
+      const inList = ids.map((_, i) => `$${i + 2}`).join(', ');
+      await db.query(
+        `UPDATE habits SET sort_order = CASE id ${cases} ELSE sort_order END WHERE user_id = $1 AND id IN (${inList})`,
+        [req.user.id, ...ids]
+      );
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Reorder error:', err);
+      res.status(500).json({ error: 'Failed to reorder habits' });
+    }
+  });
+
   app.put('/api/habits/:id', requireAuth, async (req: any, res) => {
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
-    const { frequency } = req.body;
+    // Omitted frequency keeps the current schedule (COALESCE below).
+    const frequency = req.body.frequency === undefined ? null : normalizeFrequency(req.body.frequency);
     const { id } = req.params;
     if (!title) return res.status(400).json({ error: 'Title is required' });
     if (title.length > 100) return res.status(400).json({ error: 'Title must be 100 characters or less' });
 
     await db.query(
-      'UPDATE habits SET title = $1, frequency = $2 WHERE id = $3 AND user_id = $4',
+      'UPDATE habits SET title = $1, frequency = COALESCE($2, frequency) WHERE id = $3 AND user_id = $4',
       [title, frequency, id, req.user.id]
     );
     res.json({ success: true });

@@ -88,6 +88,7 @@ class SQLiteAdapter {
       `ALTER TABLE users ADD COLUMN recovery_code TEXT`,
       `ALTER TABLE users ADD COLUMN recovery_code_created_at TEXT`,
       `ALTER TABLE habits ADD COLUMN archived_at TEXT`,
+      `ALTER TABLE habits ADD COLUMN sort_order INTEGER DEFAULT 0`,
     ];
     for (const sql of migrations) { try { this.db.exec(sql); } catch (e) {} }
     try {
@@ -226,6 +227,7 @@ class PostgresAdapter {
           BEGIN ALTER TABLE users ADD COLUMN recovery_code TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE users ADD COLUMN recovery_code_created_at TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE habits ADD COLUMN archived_at TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE habits ADD COLUMN sort_order INTEGER DEFAULT 0; EXCEPTION WHEN duplicate_column THEN NULL; END;
         END $$;
         UPDATE habits SET archived_at = (SELECT MAX(date) FROM completions WHERE habit_id = habits.id) WHERE archived = 1 AND archived_at IS NULL;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);
