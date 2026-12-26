@@ -41,6 +41,8 @@ iOS-only extras over the web app:
 - **Reorder**: ↑↓ button on Today. Saved on the server (`PUT /api/habits/order`), or on
   the device until the backend with ordering is deployed.
 - **Undo** after archiving a habit.
+- **Inactive habits stay findable**: the server hides habits untouched for 30+ days;
+  the app shows them in a collapsed "Inactive" section (tick one to bring it back).
 - **Smart reminder**: says how many habits are left and is skipped once everything is done.
 - **Per-habit stats**: streak (skipped days don't break it), best streak, rate, 20-week grid.
 - **Local-time streaks**: computed on the phone, not in the server's UTC.
