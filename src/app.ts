@@ -201,8 +201,11 @@ export const createApp = async () => {
   app.get('/api/habits', requireAuth, async (req: any, res) => {
     try {
       const today = todayStr();
+      // Clients send their *local* date. Allow up to one day ahead of UTC so
+      // users east of UTC (e.g. Europe just after midnight) get their real "today".
+      const tomorrowUtc = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const rawDate = req.query.date as string | undefined;
-      const targetDate = (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && rawDate <= today)
+      const targetDate = (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && rawDate <= tomorrowUtc)
         ? rawDate
         : today;
 

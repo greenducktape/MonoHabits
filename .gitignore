@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Local SQLite dev database
+habits.db
