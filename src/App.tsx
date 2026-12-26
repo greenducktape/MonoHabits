@@ -732,11 +732,21 @@ const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete
   );
 };
 
-const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit, dateLabel }: { isOpen: boolean; onClose: () => void; onSave: (title: string) => void; onDelete?: (id: number) => void; onSkip?: (id: number) => void; initialHabit?: Habit | null; dateLabel?: string }) => {
+const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit, dateLabel }: { isOpen: boolean; onClose: () => void; onSave: (title: string, frequency: string) => void; onDelete?: (id: number) => void; onSkip?: (id: number) => void; initialHabit?: Habit | null; dateLabel?: string }) => {
   const [title, setTitle] = useState(initialHabit?.title || '');
+  // Empty = every day; otherwise ISO weekdays (1 = Mon).
+  const [days, setDays] = useState<number[]>(scheduledDays(initialHabit?.frequency) ?? []);
+  const toggleDay = (d: number) => {
+    const set = new Set(days.length ? days : [1, 2, 3, 4, 5, 6, 7]);
+    set.has(d) ? set.delete(d) : set.add(d);
+    const next = [...set].sort();
+    setDays(next.length === 7 || next.length === 0 ? [] : next);
+  };
+  const frequency = days.length ? `weekly:${days.join(',')}` : 'daily';
 
   useEffect(() => {
     setTitle(initialHabit?.title || '');
+    setDays(scheduledDays(initialHabit?.frequency) ?? []);
   }, [initialHabit]);
 
   if (!isOpen) return null;
@@ -763,11 +773,36 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
           className="w-full bg-transparent border-b-3 border-black text-black text-3xl font-serif italic py-3 focus:outline-none focus:border-electric-blue transition-colors placeholder-black/30 mb-10"
         />
 
+        <div className="mb-8">
+          <div className="flex justify-between items-baseline mb-2">
+            <span className="font-display text-[10px] uppercase tracking-widest text-black/50">Repeat</span>
+            <span className="font-serif italic text-black/60">{days.length ? scheduleLabel(frequency) : 'Every day'}</span>
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((label, i) => {
+              const d = i + 1;
+              const on = days.length === 0 || days.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-label={WEEKDAY_NAMES[i]}
+                  aria-pressed={on}
+                  onClick={() => toggleDay(d)}
+                  className={cn("h-10 border-2 border-black font-display text-sm", on ? "bg-black text-white" : "bg-white text-black/50")}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex flex-col gap-3">
           <button
             onClick={() => {
               if (title.trim()) {
-                onSave(title);
+                onSave(title, frequency);
                 setTitle('');
                 onClose();
               }
@@ -1879,24 +1914,24 @@ export default function App() {
     }
   };
 
-  const handleSaveHabit = async (title: string) => {
+  const handleSaveHabit = async (title: string, frequency: string) => {
     const tempId = Date.now();
     const newHabit: Habit = {
       id: tempId,
       title,
-      frequency: 'daily',
+      frequency,
       completed: false,
       archived: false
     };
 
     if (editingHabit) {
       // Optimistic update for edit
-      setHabits(prev => prev.map(h => h.id === editingHabit.id ? { ...h, title } : h));
+      setHabits(prev => prev.map(h => h.id === editingHabit.id ? { ...h, title, frequency } : h));
       try {
         const res = await apiFetch(`/api/habits/${editingHabit.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, frequency: editingHabit.frequency })
+          body: JSON.stringify({ title, frequency })
         });
         if (!res.ok) throw new Error('Update failed');
       } catch (e) {
@@ -1910,7 +1945,7 @@ export default function App() {
         const res = await apiFetch('/api/habits', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, frequency: 'daily' })
+          body: JSON.stringify({ title, frequency })
         });
         if (!res.ok) throw new Error('Create failed');
       } catch (e) {
