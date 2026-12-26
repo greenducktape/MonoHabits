@@ -13,6 +13,8 @@ struct SettingsView: View {
     @State private var confirm: Confirm?
     @State private var showServer = false
     @State private var serverURL = AppGroup.defaults.string(forKey: "api_base_url") ?? ""
+    @State private var showDeleteAccount = false
+    @State private var deletePassword = ""
 
     enum Confirm: Identifiable {
         case reset, sample, logout
@@ -41,6 +43,16 @@ struct SettingsView: View {
         }
         .background(Brand.paper)
         .task { await model.loadArchived() }
+        .alert("Delete account?", isPresented: $showDeleteAccount) {
+            SecureField("Password", text: $deletePassword)
+            Button("Cancel", role: .cancel) {}
+            Button("Delete forever", role: .destructive) {
+                let pw = deletePassword
+                Task { await model.deleteAccount(password: pw) }
+            }
+        } message: {
+            Text("This permanently deletes your account, habits, history and milestones. Enter your password to confirm.")
+        }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
             if case .success(let url) = result { importCSV(url) }
         }
@@ -267,22 +279,38 @@ struct SettingsView: View {
     private var dangerSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             SectionTitle(text: "Danger zone")
+            #if DEBUG
             Button("Load sample data") { confirm = .sample }
                 .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
+            #endif
             Button("Reset all data") { confirm = .reset }
                 .buttonStyle(.brutal(Brand.red, .white, compact: true))
+            Button("Delete account") {
+                deletePassword = ""
+                showDeleteAccount = true
+            }
+            .buttonStyle(.brutal(Brand.card, Brand.red, compact: true))
         }
         .padding(.trailing, 4)
     }
 
     private var footer: some View {
         VStack(spacing: 10) {
+            HStack(spacing: 18) {
+                Link("Privacy", destination: URL(string: "https://mono-habits.vercel.app/privacy.html")!)
+                Link("Support", destination: URL(string: "https://mono-habits.vercel.app/support.html")!)
+            }
+            .font(.display(10))
+            .textCase(.uppercase)
+            .tracking(1.5)
+            .foregroundStyle(Brand.ink.opacity(0.6))
             Text("MonoHabit \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · iOS")
                 .font(.display(10))
                 .textCase(.uppercase)
                 .tracking(1.5)
                 .foregroundStyle(Brand.ink.opacity(0.4))
-                .onLongPressGesture { showServer.toggle() }
+                // Developer server override: debug builds only.
+                .onLongPressGesture { if Self.isDebugBuild { showServer.toggle() } }
             if showServer {
                 VStack(alignment: .leading, spacing: 8) {
                     Eyebrow(text: "Server (developer)")
@@ -353,6 +381,12 @@ struct SettingsView: View {
             }
         }
     }
+
+    #if DEBUG
+    private static let isDebugBuild = true
+    #else
+    private static let isDebugBuild = false
+    #endif
 
     private static func time(from minutes: Int) -> Date {
         Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()) ?? Date()

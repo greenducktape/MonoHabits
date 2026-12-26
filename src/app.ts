@@ -91,7 +91,8 @@ export const createApp = async () => {
   const app = express();
   const db = await getDb();
 
-  app.use(express.json());
+  // Default is 100kb, too small for CSV imports of a year+ of history. Vercel caps bodies at 4.5 MB.
+  app.use(express.json({ limit: '4mb' }));
   app.use(cookieParser());
 
   const authRateLimit = rateLimit(10, 15 * 60 * 1000); // 10 requests per 15 min per IP
@@ -208,6 +209,33 @@ export const createApp = async () => {
   app.get('/api/auth/me', requireAuth, async (req: any, res) => {
     const result = await db.query('SELECT id, email, name, picture FROM users WHERE id = $1', [req.user.id]);
     res.json(result.rows[0]);
+  });
+
+  // Permanently delete the account and all its data (App Store guideline 5.1.1(v)).
+  // Requires the password so a stolen/forgotten-open session can't wipe an account.
+  app.delete('/api/auth/account', requireAuth, authRateLimit, async (req: any, res) => {
+    const { password } = req.body || {};
+    if (typeof password !== 'string' || !password) {
+      return res.status(400).json({ error: 'Password is required' });
+    }
+    try {
+      const result = await db.query('SELECT id, password FROM users WHERE id = $1', [req.user.id]);
+      const user = result.rows[0];
+      if (!user || !user.password || !(await bcrypt.compare(password, user.password))) {
+        return res.status(401).json({ error: 'Wrong password' });
+      }
+      // Children first (foreign keys).
+      await db.query('DELETE FROM milestone_edges WHERE user_id = $1', [user.id]);
+      await db.query('DELETE FROM milestones WHERE user_id = $1', [user.id]);
+      await db.query('DELETE FROM completions WHERE user_id = $1', [user.id]);
+      await db.query('DELETE FROM habits WHERE user_id = $1', [user.id]);
+      await db.query('DELETE FROM users WHERE id = $1', [user.id]);
+      res.clearCookie('auth_token', { secure: true, sameSite: 'lax', httpOnly: true });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Delete account error:', err);
+      res.status(500).json({ error: 'Account deletion failed' });
+    }
   });
 
   app.post('/api/auth/logout', (req, res) => {

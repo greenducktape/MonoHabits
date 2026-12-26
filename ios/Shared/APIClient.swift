@@ -23,9 +23,11 @@ final class APIClient {
         // Launch argument: -api_base_url http://localhost:3000
         if let s = UserDefaults.standard.string(forKey: "api_base_url"), let u = URL(string: s) { return u }
         #endif
+        #if DEBUG
         if let s = AppGroup.defaults.string(forKey: "api_base_url"), let u = URL(string: s), !s.isEmpty {
             return u
         }
+        #endif
         return Self.defaultBaseURL
     }
 
@@ -118,6 +120,11 @@ final class APIClient {
 
     func logout() async {
         try? await fire("POST", "api/auth/logout")
+        SecureStore.clearAll()
+    }
+
+    func deleteAccount(password: String) async throws {
+        try await fire("DELETE", "api/auth/account", body: ["password": password])
         SecureStore.clearAll()
     }
 

@@ -100,6 +100,23 @@ final class AppModel {
         phase = .signedOut
     }
 
+    func deleteAccount(password: String) async {
+        guard !password.isEmpty else { show("Enter your password", isError: true); return }
+        do {
+            try await api.deleteAccount(password: password)
+            Cache.clearAll()
+            Reminders.cancelAll()
+            habits = []; stats = nil; milestones = []; archived = []; activeMilestone = nil
+            WidgetCenter.shared.reloadAllTimelines()
+            phase = .signedOut
+            show("Account deleted")
+        } catch let e as APIError where e.status == 404 {
+            show("Account deletion needs the latest server version", isError: true)
+        } catch {
+            handle(error)
+        }
+    }
+
     /// Called on launch and whenever the app comes back to the foreground
     /// (the widget may have changed things, or the day may have rolled over).
     func refreshAll() async {

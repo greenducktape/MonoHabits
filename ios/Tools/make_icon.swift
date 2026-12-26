@@ -1,5 +1,6 @@
 // Renders the MonoHabit app icon (1024×1024 PNG). Run: swift Tools/make_icon.swift <out.png>
 import AppKit
+import ImageIO
 
 let size = 1024.0
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "icon.png"
@@ -41,5 +42,11 @@ for (i, c) in colors.enumerated() {
     top -= barH + gap
 }
 NSGraphicsContext.restoreGraphicsState()
-try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out))
+// App Store icons must be opaque: flatten into an RGB context without alpha.
+let flat = CGContext(data: nil, width: Int(size), height: Int(size), bitsPerComponent: 8, bytesPerRow: 0,
+                     space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+flat.draw(rep.cgImage!, in: CGRect(x: 0, y: 0, width: size, height: size))
+let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: out) as CFURL, "public.png" as CFString, 1, nil)!
+CGImageDestinationAddImage(dest, flat.makeImage()!, nil)
+CGImageDestinationFinalize(dest)
 print("wrote \(out)")
