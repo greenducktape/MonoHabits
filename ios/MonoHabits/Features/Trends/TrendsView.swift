@@ -8,6 +8,9 @@ struct TrendsView: View {
     @State private var range: Range = .week
     @State private var anchor = Date()
     @State private var selectedDay: DayRef?
+    @State private var reviewYear: YearRef?
+
+    struct YearRef: Identifiable { let id: Int }
 
     struct DayRef: Identifiable { let id: String }
 
@@ -37,6 +40,16 @@ struct TrendsView: View {
                     .padding(18)
                     .brutalCard()
 
+                    if range == .year, model.stats != nil {
+                        Button {
+                            reviewYear = YearRef(id: Day.calendar.component(.year, from: anchor))
+                        } label: {
+                            Label("\(String(Day.calendar.component(.year, from: anchor))) in review", systemImage: "sparkles")
+                        }
+                        .buttonStyle(.brutal(Brand.yellow, Brand.pureBlack))
+                        .padding(.trailing, 4)
+                    }
+
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
                         StatTile(label: "Current streak", value: "\(summary.currentStreak)", unit: summary.currentStreak == 1 ? "day" : "days")
                         StatTile(label: "Best streak", value: "\(summary.longestStreak)", unit: summary.longestStreak == 1 ? "day" : "days")
@@ -54,6 +67,7 @@ struct TrendsView: View {
         .background(Brand.paper)
         .onAppear { Task { await model.loadStatsIfNeeded() } }
         .sheet(item: $selectedDay) { DayDetailSheet(date: $0.id) }
+        .sheet(item: $reviewYear) { YearReviewSheet(year: $0.id) }
         .onChange(of: range) { _, _ in anchor = Date() }
     }
 
