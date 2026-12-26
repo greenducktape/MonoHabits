@@ -133,6 +133,7 @@ final class AppModel {
             guard key == selectedKey else { return } // user moved on to another day
             habits = PendingChanges.overlay(fresh, date: key)
             persistSnapshot()
+            if key == Day.todayKey { MonoHabitShortcuts.updateAppShortcutParameters() }
         } catch {
             handle(error, silent: !habits.isEmpty)
         }

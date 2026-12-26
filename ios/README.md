@@ -38,6 +38,7 @@ iOS-only extras over the web app:
 - **Smart reminder**: says how many habits are left and is skipped once everything is done.
 - **Per-habit stats**: streak (skipped days don't break it), best streak, rate, 20-week grid.
 - **Local-time streaks**: computed on the phone, not in the server's UTC.
+- **Siri & Shortcuts**: "Mark Workout done in MonoHabit" — also usable from the Action button.
 - Haptics, true-black dark mode, German CSV headers/dates on import.
 
 ## Layout
