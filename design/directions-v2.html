@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otro · Direcciones v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;600;800;900&family=JetBrains+Mono:wght@400;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@400;600;700&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,600;1,6..96,400&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,500;1,6..72,300;1,6..72,400&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ebe9e4; color: #141414; font: 15px/1.55 "Instrument Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 32px; }
+  header.top { padding: 56px 0 16px; }
+  .kicker { font: 600 11px "JetBrains Mono", monospace; letter-spacing: .16em; text-transform: uppercase; opacity: .55; }
+  header.top h1 { font: 800 44px/1.02 "Inter Tight"; letter-spacing: -.035em; margin: 10px 0 14px; }
+  header.top p { max-width: 780px; margin: 0; color: #4a4a48; }
+  nav.jump { display: flex; gap: 8px; flex-wrap: wrap; margin: 22px 0 8px; }
+  nav.jump a { color: inherit; text-decoration: none; font-size: 13px; padding: 7px 14px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+  section.dir { margin: 40px 0; padding: 40px; border-radius: 32px; }
+  .dir-head { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: end; margin-bottom: 32px; }
+  @media (max-width: 980px) { .dir-head { grid-template-columns: 1fr; } }
+  .dir-head h2 { margin: 6px 0 10px; font-size: 56px; line-height: .95; }
+  .dir-head .idea { font-size: 18px; line-height: 1.45; max-width: 560px; }
+  .refs { font-size: 13px; opacity: .7; margin-top: 10px; }
+  .spec { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 28px; font-size: 13.5px; }
+  .spec b { display: block; font: 600 10.5px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; opacity: .55; margin-bottom: 4px; }
+  .sw { display: flex; gap: 6px; margin-top: 4px; }
+  .sw i { width: 34px; height: 34px; border-radius: 8px; display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+  .phones { display: grid; grid-template-columns: repeat(3, 1fr) 210px; gap: 26px; align-items: start; }
+  @media (max-width: 1180px) { .phones { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 680px) { .phones { grid-template-columns: 1fr; } }
+  .cap { font: 600 10.5px "JetBrains Mono", monospace; letter-spacing: .14em; text-transform: uppercase; opacity: .55; margin: 0 0 10px 6px; }
+  .phone { width: 100%; max-width: 300px; aspect-ratio: 300 / 640; border-radius: 46px; padding: 9px; background: #111; box-shadow: 0 30px 60px -30px rgba(0,0,0,.45); margin: 0 auto; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; display: flex; flex-direction: column; }
+  .status { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px 0; font: 600 12px "Inter Tight"; height: 40px; }
+  .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 92px; height: 26px; background: #000; border-radius: 20px; }
+  .content { flex: 1; overflow: hidden; position: relative; }
+  .tabs { display: flex; justify-content: space-around; padding: 10px 10px 22px; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+  .tabs span { display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: .38; }
+  .tabs span.on { opacity: 1; }
+  .tabs svg { width: 18px; height: 18px; flex: none; }
+  .side { font-size: 13px; }
+  .side .icon { width: 120px; height: 120px; border-radius: 28px; overflow: hidden; box-shadow: 0 16px 30px -16px rgba(0,0,0,.4); margin-bottom: 14px; }
+  .side p { margin: 0 0 12px; }
+  .moment { font-size: 13.5px; }
+  footer { padding: 20px 0 90px; color: #555; }
+  svg { display: block; }
+
+  /* palettes per direction */
+  #stadion { background: #f4f3ef; color: #0e0e0e; }
+  #stadion h2 { font-family: "Inter Tight"; font-weight: 900; letter-spacing: -.05em; }
+  #instrument { background: #e3e1dc; color: #2b2b2a; }
+  #instrument h2 { font-family: "Inter Tight"; font-weight: 300; letter-spacing: -.03em; }
+  #chrono { background: #f2ece2; color: #151515; }
+  #chrono h2 { font-family: "Bodoni Moda"; font-weight: 400; letter-spacing: -.01em; }
+  #sentier { background: #f2eee3; color: #1d1d1b; }
+  #sentier h2 { font-family: "IBM Plex Sans Condensed"; font-weight: 700; letter-spacing: -.02em; }
+  #cahier { background: #f7f5f0; color: #3a3a38; }
+  #cahier h2 { font-family: "Newsreader"; font-weight: 300; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="kicker">Otro · Direcciones de marca v2 · Diciembre 2026</div>
+  <h1>Una vuelta al año.<br>Cinco maneras de contarlo.</h1>
+  <p>Todas parten de la idea que más te gustó: <b>el año es una pista</b>, cada día una marca en la vuelta, un único color de acento
+     que se gana. Sin neón, sin azul eléctrico, sin gemas. Cada dirección define cómo se siente marcar un hábito, cómo es tu año
+     y qué es el muro, y qué haríamos en 3D (Blender) para que se sienta físico.</p>
+  <nav class="jump">
+    <a href="#stadion">01 Stadion</a><a href="#instrument">02 Instrument</a><a href="#chrono">03 Chronograph</a>
+    <a href="#sentier">04 Sentier</a><a href="#cahier">05 Cahier</a>
+  </nav>
+</header>
+
+<section class="dir" id="stadion">
+  <div class="dir-head">
+    <div>
+      <div class="kicker">01 · Evolución de la Pista suiza</div>
+      <h2>Stadion</h2>
+      <div class="idea">El rigor del estilo tipográfico suizo aplicado a un estadio. Cifras enormes, filetes finos, ocho carriles. El rojo solo
+        aparece cuando te lo ganas: un día perfecto, la línea de meta, el hábito cumplido.</div>
+      <div class="refs">Referencias: Josef Müller-Brockmann · tablones de resultados de atletismo · relojes Mondaine · Vignelli.</div>
+    </div>
+    <div class="spec">
+      <div><b>Paleta</b><div class="sw"><i style="background:#f4f3ef"></i><i style="background:#0e0e0e"></i><i style="background:#cfcbc2"></i><i style="background:#e1251b"></i></div></div>
+      <div><b>Tipografía</b>Inter Tight 900 / 400 (en producción: Neue Haas Grotesk) · JetBrains Mono para cifras</div>
+      <div><b>Al completar</b><span class="moment">El carril se llena de rojo de izquierda a derecha en 180 ms, el contador gira como un marcador y suena un "tic" de cronómetro.</span></div>
+      <div><b>3D</b>Ninguno. Todo es tipografía y geometría: lo más rápido de construir y lo más nítido.</div>
+    </div>
+  </div>
+  <div class="phones">
+    <div><div class="cap">Hoy</div><div class="phone"><div class="screen" id="stadion-today"></div></div></div>
+    <div><div class="cap">Año · la pista</div><div class="phone"><div class="screen" id="stadion-year"></div></div></div>
+    <div><div class="cap">Muro · resultados</div><div class="phone"><div class="screen" id="stadion-wall"></div></div></div>
+    <div class="side"><div class="cap">Icono</div><div class="icon" id="stadion-icon"></div>
+      <p><b>Modo oscuro:</b> negro #0e0e0e, filetes grafito, el rojo se mantiene.</p><p><b>Esfuerzo:</b> bajo. <b>Riesgo:</b> que se sienta frío; lo compensan el movimiento y el sonido.</p></div>
+  </div>
+</section>
+
+<section class="dir" id="instrument">
+  <div class="dir-head">
+    <div>
+      <div class="kicker">02 · Diseño industrial</div>
+      <h2>Instrument</h2>
+      <div class="idea">Otro como un aparato bien hecho. Cada hábito es un interruptor físico que se acciona con un clic satisfactorio. El año es la escala
+        de una radio de los 60; una aguja naranja marca hoy. Menos, pero mejor.</div>
+      <div class="refs">Referencias: Dieter Rams (Braun T3, ET66) · Teenage Engineering · estanterías Vitsoe 606.</div>
+    </div>
+    <div class="spec">
+      <div><b>Paleta</b><div class="sw"><i style="background:#e9e7e2"></i><i style="background:#f6f5f2"></i><i style="background:#2b2b2a"></i><i style="background:#a9a6a0"></i><i style="background:#f05a1a"></i></div></div>
+      <div><b>Tipografía</b>Inter Tight 300 / 600 (en producción: Akzidenz-Grotesk) · IBM Plex Mono para escalas</div>
+      <div><b>Al completar</b><span class="moment">El interruptor baja con un clic mecánico (háptico rígido + sonido grabado de un interruptor real) y se enciende un LED naranja.</span></div>
+      <div><b>3D</b>Interruptores, rueda y LED renderizados en Blender: plástico satinado, aluminio anodizado. Lo más táctil.</div>
+    </div>
+  </div>
+  <div class="phones">
+    <div><div class="cap">Hoy · interruptores</div><div class="phone"><div class="screen" id="instrument-today"></div></div></div>
+    <div><div class="cap">Año · la escala</div><div class="phone"><div class="screen" id="instrument-year"></div></div></div>
+    <div><div class="cap">Muro · estantería modular</div><div class="phone"><div class="screen" id="instrument-wall"></div></div></div>
+    <div class="side"><div class="cap">Icono</div><div class="icon" id="instrument-icon"></div>
+      <p><b>Modo oscuro:</b> carcasa de aluminio grafito; el LED naranja brilla más.</p><p><b>Esfuerzo:</b> medio-alto (assets 3D). <b>Lo más "producto".</b></p></div>
+  </div>
+</section>
+
+<section class="dir" id="chrono">
+  <div class="dir-head">
+    <div>
+      <div class="kicker">03 · Relojería</div>
+      <h2>Chronograph</h2>
+      <div class="idea">Tu año es el bisel de un cronógrafo con forma de pista: 365 marcas de minutero y meses en números romanos.
+        La constancia se mide como un cronómetro certificado. Silencioso, preciso, heredable.</div>
+      <div class="refs">Referencias: esferas "eggshell" de Patek y Lange · Omega Speedmaster · grabados de fondo de caja.</div>
+    </div>
+    <div class="spec">
+      <div><b>Paleta</b><div class="sw"><i style="background:#f2ece2"></i><i style="background:#151515"></i><i style="background:#b9ae9d"></i><i style="background:#b3261e"></i></div></div>
+      <div><b>Tipografía</b>Bodoni Moda para cifras · Inter Tight para la interfaz</div>
+      <div><b>Al completar</b><span class="moment">La subesfera del hábito avanza un paso con un "tic" de escape; los días perfectos llevan una punta roja, como la aguja de los segundos.</span></div>
+      <div><b>3D</b>Bisel y caja de acero cepillado en Blender (cabecera e icono); reflejos que se mueven con el giroscopio.</div>
+    </div>
+  </div>
+  <div class="phones">
+    <div><div class="cap">Hoy · subesferas</div><div class="phone"><div class="screen" id="chrono-today"></div></div></div>
+    <div><div class="cap">Año · el bisel</div><div class="phone"><div class="screen" id="chrono-year"></div></div></div>
+    <div><div class="cap">Muro · fondo grabado</div><div class="phone"><div class="screen" id="chrono-wall"></div></div></div>
+    <div class="side"><div class="cap">Icono</div><div class="icon" id="chrono-icon"></div>
+      <p><b>Modo oscuro:</b> esfera negra lacada con índices crema, como un reloj de vestir.</p><p><b>Esfuerzo:</b> medio. <b>Lo más premium.</b></p></div>
+  </div>
+</section>
+
+<section class="dir" id="sentier">
+  <div class="dir-head">
+    <div>
+      <div class="kicker">04 · Cartografía suiza</div>
+      <h2>Sentier</h2>
+      <div class="idea">El hábito como sendero. Tu año es una ruta circular sobre curvas de nivel: cada día cumplido sube altitud.
+        Hoy son postes de senderismo amarillos; el muro, un perfil de cumbres. Suizo, pero cálido y al aire libre.</div>
+      <div class="refs">Referencias: mapas swisstopo 1:25 000 · señalética de senderos suizos · Eduard Imhof.</div>
+    </div>
+    <div class="spec">
+      <div><b>Paleta</b><div class="sw"><i style="background:#f2eee3"></i><i style="background:#c29a72"></i><i style="background:#8fa67a"></i><i style="background:#8db0c7"></i><i style="background:#f2c200"></i><i style="background:#d52b1e"></i></div></div>
+      <div><b>Tipografía</b>IBM Plex Sans Condensed (en producción: Frutiger, la de las señales suizas) · Plex Mono para cotas</div>
+      <div><b>Al completar</b><span class="moment">El poste amarillo recibe la marca blanca-roja-blanca de sendero de montaña y el contador de altitud sube ("+10 m").</span></div>
+      <div><b>3D</b>Relieve sombreado del año (heightmap renderizado en Blender), muy sutil, bajo las curvas de nivel.</div>
+    </div>
+  </div>
+  <div class="phones">
+    <div><div class="cap">Hoy · postes</div><div class="phone"><div class="screen" id="sentier-today"></div></div></div>
+    <div><div class="cap">Año · la ruta</div><div class="phone"><div class="screen" id="sentier-year"></div></div></div>
+    <div><div class="cap">Muro · cumbres</div><div class="phone"><div class="screen" id="sentier-wall"></div></div></div>
+    <div class="side"><div class="cap">Icono</div><div class="icon" id="sentier-icon"></div>
+      <p><b>Modo oscuro:</b> mapa nocturno (verde oliva oscuro), curvas en crema.</p><p><b>Esfuerzo:</b> medio. <b>Lo más original.</b></p></div>
+  </div>
+</section>
+
+<section class="dir" id="cahier">
+  <div class="dir-head">
+    <div>
+      <div class="kicker">05 · Papelería editorial</div>
+      <h2>Cahier</h2>
+      <div class="idea">Un cuaderno japonés de papel de arroz. Grafito para el trabajo de cada día, un sello bermellón (hanko) solo para los días perfectos.
+        El año se dibuja a lápiz, raya a raya. Lento, íntimo, de diario personal.</div>
+      <div class="refs">Referencias: Midori MD · Muji · Kinfolk · sellos hanko · Kenya Hara (Blanco).</div>
+    </div>
+    <div class="spec">
+      <div><b>Paleta</b><div class="sw"><i style="background:#f7f5f0"></i><i style="background:#d9d4ca"></i><i style="background:#3a3a38"></i><i style="background:#d2452d"></i></div></div>
+      <div><b>Tipografía</b>Newsreader Light Italic · Instrument Sans para la interfaz</div>
+      <div><b>Al completar</b><span class="moment">Un trazo de lápiz tacha el hábito (sonido de grafito sobre papel). Al completar el día entero, cae el sello rojo con un golpe seco.</span></div>
+      <div><b>3D</b>No hace falta; textura de papel y trazos escaneados de lápiz real.</div>
+    </div>
+  </div>
+  <div class="phones">
+    <div><div class="cap">Hoy · la página</div><div class="phone"><div class="screen" id="cahier-today"></div></div></div>
+    <div><div class="cap">Año · a lápiz</div><div class="phone"><div class="screen" id="cahier-year"></div></div></div>
+    <div><div class="cap">Muro · estantería</div><div class="phone"><div class="screen" id="cahier-wall"></div></div></div>
+    <div class="side"><div class="cap">Icono</div><div class="icon" id="cahier-icon"></div>
+      <p><b>Modo oscuro:</b> papel kraft oscuro con grafito plateado.</p><p><b>Esfuerzo:</b> bajo-medio. <b>Lo más cálido.</b></p></div>
+  </div>
+</section>
+
+<footer>Dime cuál (o una mezcla) y lo convierto en el sistema de diseño de la app: tokens de color y tipo, componentes, la pista interactiva
+  (toca un día para ver su detalle, arrastra para recorrer el año) y el muro nuevo.</footer>
+</div>
+
+<script>
+// ---------------- data ----------------
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const R = rng(7);
+const YEAR = Array.from({length: 365}, (_, i) => {
+  const t = 0.42 + i / 365 * 0.38 + Math.sin(i / 23) * 0.06;
+  const v = t + (R() - .5) * 0.55;
+  return R() < 0.05 ? 0 : Math.max(0, Math.min(1, v));
+});
+const TODAY = 360; // Dec 27
+const AVG = Math.round(YEAR.slice(0, TODAY).reduce((a, b) => a + b, 0) / TODAY * 100);
+const PERFECT = YEAR.slice(0, TODAY).filter(v => v >= 0.97).length;
+const M = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
+const MS = [0,31,59,90,120,151,181,212,243,273,304,334];
+const HABITS = [["Read 20 pages", 1, "20 min"], ["Workout", 1, "45 min"], ["Pray", 1, "10 min"], ["No phone in bed", 0, "—"], ["10k steps", 0, "1 h 40"], ["Journal", 0, "5 min"]];
+const WALL = [["Half marathon", "done", "03.05"], ["Read 24 books", "done", "18.08"], ["30 days no sugar", "done", "02.10"], ["Marathon", "active", "—"], ["Learn Hebrew basics", "next", "—"]];
+
+// ---------------- geometry: stadium racetrack ----------------
+function stadium(cx, cy, r, l) {
+  const P = 2 * Math.PI * r + 4 * l, q = Math.PI * r / 2;
+  const arc = (x, y, a) => ({ x: x + r * Math.cos(a), y: y + r * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) });
+  return t => {
+    let s = ((t % 1) + 1) % 1 * P;
+    if (s < q) return arc(cx, cy - l, -Math.PI / 2 + s / r); s -= q;
+    if (s < 2 * l) return { x: cx + r, y: cy - l + s, nx: 1, ny: 0 }; s -= 2 * l;
+    if (s < Math.PI * r) return arc(cx, cy + l, s / r); s -= Math.PI * r;
+    if (s < 2 * l) return { x: cx - r, y: cy + l - s, nx: -1, ny: 0 }; s -= 2 * l;
+    return arc(cx, cy - l, Math.PI + s / r);
+  };
+}
+const sPath = (cx, cy, r, l) => `M ${cx - r} ${cy - l} A ${r} ${r} 0 0 1 ${cx + r} ${cy - l} L ${cx + r} ${cy + l} A ${r} ${r} 0 0 1 ${cx - r} ${cy + l} Z`;
+const dayT = i => i / 365;
+const VW = 282, VH = 460, CX = 141, CY = 238, RR = 78, LL = 92;
+
+// ---------------- phone scaffolding ----------------
+function tabIcon(k, c) {
+  const s = `stroke="${c}" stroke-width="1.6" fill="none"`;
+  return {
+    today: `<svg width="18" height="18" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="12" rx="1.5" ${s}/><line x1="2.5" y1="7" x2="15.5" y2="7" ${s}/></svg>`,
+    year: `<svg width="18" height="18" viewBox="0 0 18 18"><rect x="4" y="1.5" width="10" height="15" rx="5" ${s}/></svg>`,
+    friends: `<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="6.5" cy="7" r="2.6" ${s}/><circle cx="12" cy="8" r="2.2" ${s}/><path d="M2 15c.6-2.6 2.4-4 4.5-4s3.9 1.4 4.5 4M10.5 12.2c.5-.3 1-.4 1.5-.4 1.8 0 3.2 1.2 3.7 3.2" ${s}/></svg>`,
+    wall: `<svg width="18" height="18" viewBox="0 0 18 18"><rect x="2.5" y="2.5" width="13" height="13" ${s}/><line x1="2.5" y1="7" x2="15.5" y2="7" ${s}/><line x1="2.5" y1="11.3" x2="15.5" y2="11.3" ${s}/><line x1="9" y1="7" x2="9" y2="11.3" ${s}/></svg>`,
+    settings: `<svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="2.4" ${s}/><circle cx="9" cy="9" r="6" ${s} stroke-dasharray="2.2 2.2"/></svg>`,
+  }[k];
+}
+function phone(id, t, title, body, active) {
+  const tabs = ["today", "year", "friends", "wall", "settings"];
+  document.getElementById(id).innerHTML = `
+    <div class="island"></div>
+    <div class="status" style="color:${t.ink}; background:${t.bg}"><span>9:41</span><span style="letter-spacing:2px">●●● ▮</span></div>
+    ${title ? `<div style="background:${t.bg}; color:${t.ink}; padding:8px 20px 10px; font:${t.titleFont}; ${t.titleStyle || ""}">${title}</div>` : ""}
+    <div class="content" style="background:${t.bg}; color:${t.ink}">${body}</div>
+    <div class="tabs" style="background:${t.tabBg || t.bg}; color:${t.ink}; font-family:${t.tabFont}; ${t.tabBorder || ""}">
+      ${tabs.map(k => `<span class="${k === active ? "on" : ""}" style="${k === active && t.activeColor ? `color:${t.activeColor}` : ""}">${tabIcon(k, k === active && t.activeColor ? t.activeColor : t.ink)}${k}</span>`).join("")}
+    </div>`;
+}
+const svg = (inner, h = VH) => `<svg viewBox="0 0 ${VW} ${h}" width="100%" style="height:100%">${inner}</svg>`;
+
+// =================== 01 STADION ===================
+(function () {
+  const t = { bg: "#f4f3ef", ink: "#0e0e0e", titleFont: "900 13px 'Inter Tight'", titleStyle: "letter-spacing:.02em; text-transform:uppercase", tabFont: "'Inter Tight'", tabBorder: "border-top:1px solid #0e0e0e", activeColor: "#e1251b" };
+  const RED = "#e1251b";
+  // Today
+  const done = HABITS.filter(h => h[1]).length;
+  phone("stadion-today", t, "", `
+    <div style="padding:6px 20px 0">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid #0e0e0e; padding-bottom:10px">
+        <div><div style="font:900 92px/0.82 'Inter Tight'; letter-spacing:-.07em">27</div>
+             <div style="font:400 11px 'JetBrains Mono'; margin-top:8px">SUN · DEC · W52</div></div>
+        <div style="text-align:right"><div style="font:900 40px/1 'Inter Tight'; letter-spacing:-.05em">${done}<span style="color:#b9b5ac">/${HABITS.length}</span></div>
+             <div style="font:400 11px 'JetBrains Mono'; margin-top:6px; color:${RED}">STREAK 51</div></div>
+      </div>
+      ${HABITS.map((h, i) => `
+        <div style="display:grid; grid-template-columns:26px 1fr; gap:6px; padding:12px 0 10px; border-bottom:1px solid #cfcbc2">
+          <span style="font:400 11px 'JetBrains Mono'; padding-top:3px">0${i + 1}</span>
+          <div>
+            <div style="display:flex; justify-content:space-between; font:${h[1] ? 800 : 400} 17px 'Inter Tight'; letter-spacing:-.02em"><span>${h[0]}</span><span style="font:400 10px 'JetBrains Mono'; padding-top:4px; color:#8a877f">${h[1] ? "✓ 07:12" : ""}</span></div>
+            <div style="height:5px; margin-top:8px; background:${h[1] ? RED : "transparent"}; ${h[1] ? "" : "border-top:1px dashed #b9b5ac"}"></div>
+          </div>
+        </div>`).join("")}
+    </div>`, "today");
+  // Year
+  let lanes = "";
+  for (let k = 0; k < 8; k++) lanes += `<path d="${sPath(CX, CY, RR - 8 + k * 4.4, LL)}" fill="none" stroke="${k === 0 || k === 7 ? "#0e0e0e" : "#d8d4cb"}" stroke-width="${k === 0 || k === 7 ? 1.2 : .7}"/>`;
+  const inner = stadium(CX, CY, RR - 8, LL);
+  let ticks = "";
+  YEAR.forEach((v, i) => {
+    if (i >= TODAY) return;
+    const p = inner(dayT(i)), len = v * 30.8;
+    if (len < .5) return;
+    ticks += `<line x1="${p.x}" y1="${p.y}" x2="${p.x + p.nx * len}" y2="${p.y + p.ny * len}" stroke="${v >= .97 ? RED : "#0e0e0e"}" stroke-width="${v >= .97 ? 1.3 : .75}"/>`;
+  });
+  const outer = stadium(CX, CY, RR + 36, LL);
+  const months = M.map((m, i) => { const p = outer(dayT(MS[i] + 15)); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="middle" style="font:400 8.5px 'JetBrains Mono'; fill:#0e0e0e">${m}</text>`; }).join("");
+  const s0 = inner(0), td = inner(dayT(TODAY));
+  phone("stadion-year", t, "Year · 2026", svg(`
+    ${lanes}${ticks}${months}
+    <line x1="${s0.x}" y1="${s0.y + 4}" x2="${s0.x}" y2="${s0.y - 34}" stroke="${RED}" stroke-width="2"/>
+    <circle cx="${td.x + td.nx * 34}" cy="${td.y + td.ny * 34}" r="3.2" fill="${RED}"/>
+    <text x="${CX}" y="${CY - 30}" text-anchor="middle" style="font:900 44px 'Inter Tight'; letter-spacing:-3px; fill:#0e0e0e">${AVG}%</text>
+    <text x="${CX}" y="${CY - 12}" text-anchor="middle" style="font:400 7.5px 'JetBrains Mono'; fill:#0e0e0e">AVG · LAP 360/365</text>
+    <line x1="${CX - 44}" y1="${CY + 2}" x2="${CX + 44}" y2="${CY + 2}" stroke="#0e0e0e" stroke-width=".8"/>
+    <text x="${CX - 44}" y="${CY + 22}" style="font:800 18px 'Inter Tight'; fill:#0e0e0e">172</text><text x="${CX - 44}" y="${CY + 32}" style="font:400 6.5px 'JetBrains Mono'; fill:#0e0e0e">BEST RUN</text>
+    <text x="${CX + 8}" y="${CY + 22}" style="font:800 18px 'Inter Tight'; fill:${RED}">${PERFECT}</text><text x="${CX + 8}" y="${CY + 32}" style="font:400 6.5px 'JetBrains Mono'; fill:#0e0e0e">PERFECT</text>
+  `), "year");
+  // Wall
+  phone("stadion-wall", t, "Results", `
+    <div style="padding:0 20px">
+      <div style="display:grid; grid-template-columns:26px 1fr 62px; font:400 9px 'JetBrains Mono'; color:#8a877f; padding:8px 0; border-bottom:1px solid #0e0e0e"><span>POS</span><span>MILESTONE</span><span style="text-align:right">FINISH</span></div>
+      ${WALL.map(([m, s, d], i) => `
+        <div style="display:grid; grid-template-columns:26px 1fr 62px; align-items:baseline; padding:14px 0; border-bottom:1px solid #cfcbc2">
+          <span style="font:400 11px 'JetBrains Mono'">0${i + 1}</span>
+          <span style="font:${s === "done" ? 400 : 800} ${s === "active" ? 22 : 17}px/1.1 'Inter Tight'; letter-spacing:-.03em; color:${s === "next" ? "#9a968d" : "#0e0e0e"}">${m}${s === "active" ? `<div style="font:400 10px 'JetBrains Mono'; color:${RED}; margin-top:6px; letter-spacing:0">ON TRACK · 64% OF TRAINING</div><div style="height:5px; background:#e5e1d8; margin-top:8px"><div style="width:64%; height:100%; background:${RED}"></div></div>` : ""}</span>
+          <span style="font:400 11px 'JetBrains Mono'; text-align:right; color:${s === "done" ? "#0e0e0e" : "#9a968d"}">${s === "done" ? d : s === "active" ? "—" : "DNS"}</span>
+        </div>`).join("")}
+      <div style="margin-top:16px; font:400 10px 'JetBrains Mono'; color:#8a877f">+ ADD MILESTONE</div>
+    </div>`, "wall");
+  document.getElementById("stadion-icon").innerHTML = `<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#f4f3ef"/><rect x="34" y="18" width="52" height="84" rx="26" fill="none" stroke="#0e0e0e" stroke-width="5"/><rect x="44" y="28" width="32" height="64" rx="16" fill="none" stroke="#0e0e0e" stroke-width="1.6"/><line x1="60" y1="12" x2="60" y2="34" stroke="#e1251b" stroke-width="5"/></svg>`;
+})();
+
+// =================== 02 INSTRUMENT ===================
+(function () {
+  const t = { bg: "#e9e7e2", ink: "#2b2b2a", titleFont: "600 11px 'IBM Plex Mono'", titleStyle: "letter-spacing:.14em; text-transform:uppercase; color:#8d8a84", tabFont: "'Inter Tight'", tabBg: "#f6f5f2", tabBorder: "border-top:1px solid #d6d3cd", activeColor: "#f05a1a" };
+  const OR = "#f05a1a";
+  const toggle = on => `
+    <div style="width:54px; height:30px; border-radius:16px; background:${on ? "#2b2b2a" : "#d9d6d0"}; box-shadow: inset 0 2px 3px rgba(0,0,0,.25); position:relative; flex:none">
+      <div style="position:absolute; top:3px; ${on ? "right:3px" : "left:3px"}; width:24px; height:24px; border-radius:50%; background:linear-gradient(#fbfaf8,#dcd9d3); box-shadow:0 2px 3px rgba(0,0,0,.3), inset 0 -1px 0 rgba(0,0,0,.08)"></div>
+    </div>`;
+  phone("instrument-today", t, "Otro · Today", `
+    <div style="padding:4px 16px">
+      <div style="background:#f6f5f2; border-radius:18px; padding:14px 16px; box-shadow:0 1px 0 rgba(255,255,255,.8) inset, 0 8px 20px -14px rgba(0,0,0,.35)">
+        <div style="display:flex; justify-content:space-between; align-items:center">
+          <div><div style="font:300 30px/1 'Inter Tight'; letter-spacing:-.04em; white-space:nowrap">Sunday 27</div><div style="font:400 10px 'IBM Plex Mono'; color:#8d8a84; margin-top:6px">DECEMBER · WEEK 52</div></div>
+          <div style="display:flex; gap:5px">${HABITS.map(h => `<i style="width:7px; height:7px; border-radius:50%; background:${h[1] ? OR : "#cfccc6"}; box-shadow:${h[1] ? `0 0 6px ${OR}` : "none"}; display:block"></i>`).join("")}</div>
+        </div>
+      </div>
+      <div style="margin-top:12px; background:#f6f5f2; border-radius:18px; padding:4px 16px; box-shadow:0 8px 20px -14px rgba(0,0,0,.35)">
+        ${HABITS.map((h, i) => `
+          <div style="display:flex; align-items:center; gap:12px; padding:9px 0; ${i ? "border-top:1px solid #e4e1dc" : ""}">
+            <i style="width:6px; height:6px; border-radius:50%; background:${h[1] ? OR : "#cfccc6"}; box-shadow:${h[1] ? `0 0 5px ${OR}` : "none"}; display:block; flex:none"></i>
+            <span style="flex:1; font:${h[1] ? 600 : 400} 15px 'Inter Tight'; color:${h[1] ? "#2b2b2a" : "#6f6c66"}">${h[0]}</span>
+            ${toggle(h[1])}
+          </div>`).join("")}
+      </div>
+    </div>`, "today");
+  // Year: radio dial scale
+  const scale = stadium(CX, CY, RR + 10, LL);
+  let marks = "";
+  for (let i = 0; i < 365; i++) {
+    const p = scale(dayT(i));
+    const isMonth = MS.includes(i), isWeek = i % 7 === 0;
+    const L = isMonth ? 14 : isWeek ? 8 : 4;
+    marks += `<line x1="${p.x}" y1="${p.y}" x2="${p.x + p.nx * L}" y2="${p.y + p.ny * L}" stroke="#2b2b2a" stroke-width="${isMonth ? 1.4 : .6}" opacity="${isMonth ? 1 : .55}"/>`;
+    if (i < TODAY) {
+      const v = YEAR[i], d = stadium(CX, CY, RR - 4, LL)(dayT(i));
+      if (v > 0) marks += `<circle cx="${d.x}" cy="${d.y}" r="${0.6 + v * 2.3}" fill="${v >= .97 ? OR : "#2b2b2a"}" opacity="${v >= .97 ? 1 : .2 + v * .55}"/>`;
+    }
+  }
+  const lab = stadium(CX, CY, RR + 36, LL);
+  const months = M.map((m, i) => { const p = lab(dayT(MS[i])); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="middle" style="font:400 8px 'IBM Plex Mono'; fill:#2b2b2a">${m}</text>`; }).join("");
+  const nd = scale(dayT(TODAY));
+  phone("instrument-year", t, "Otro · Year 2026", svg(`
+    <rect x="6" y="14" width="270" height="432" rx="34" fill="#f6f5f2"/>
+    <rect x="6" y="14" width="270" height="432" rx="34" fill="none" stroke="#fff" stroke-width="1" opacity=".8"/>
+    ${marks}${months}
+    <line x1="${nd.x - nd.nx * 26}" y1="${nd.y - nd.ny * 26}" x2="${nd.x + nd.nx * 20}" y2="${nd.y + nd.ny * 20}" stroke="${OR}" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="${CX}" cy="${CY + 10}" r="34" fill="#e9e7e2"/>
+    <circle cx="${CX}" cy="${CY + 10}" r="30" fill="url(#knob)"/>
+    <defs><radialGradient id="knob" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfccc6"/></radialGradient></defs>
+    <line x1="${CX}" y1="${CY - 14}" x2="${CX}" y2="${CY - 4}" stroke="${OR}" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="${CX}" y="${CY - 54}" text-anchor="middle" style="font:300 34px 'Inter Tight'; letter-spacing:-1.5px; fill:#2b2b2a">${AVG}%</text>
+    <text x="${CX}" y="${CY + 66}" text-anchor="middle" style="font:400 8.5px 'IBM Plex Mono'; fill:#8d8a84">TURN TO SCRUB THE YEAR</text>
+  `), "year");
+  // Wall: Vitsoe shelving
+  const mod = (label, st, w) => `<div style="flex:${w}; height:58px; border-radius:6px; background:${st === "active" ? OR : st === "done" ? "#2b2b2a" : "#f6f5f2"}; color:${st === "next" ? "#8d8a84" : "#f6f5f2"}; font:600 9.5px/1.2 'Inter Tight'; padding:8px; box-shadow:0 6px 10px -8px rgba(0,0,0,.5); display:flex; align-items:flex-end; ${st === "next" ? "border:1px dashed #bdb9b2" : ""}">${label}</div>`;
+  const shelf = items => `<div style="display:flex; gap:8px; align-items:flex-end; padding:0 8px">${items}</div><div style="height:6px; background:#c9c6bf; border-radius:2px; margin:0 0 22px; box-shadow:0 3px 5px -3px rgba(0,0,0,.4)"></div>`;
+  phone("instrument-wall", t, "Otro · Milestones", `
+    <div style="position:relative; margin:6px 22px; padding-top:8px">
+      <div style="position:absolute; left:6px; top:0; bottom:0; width:4px; background:#b9b6af; border-radius:2px"></div>
+      <div style="position:absolute; right:6px; top:0; bottom:0; width:4px; background:#b9b6af; border-radius:2px"></div>
+      ${shelf(mod("Learn Hebrew basics", "next", 1.2) + mod("Marathon", "active", 1))}
+      ${shelf(mod("30 days no sugar", "done", 1) + mod("Read 24 books", "done", 1))}
+      ${shelf(mod("Half marathon", "done", 1.3) + `<div style="flex:1; height:58px; border-radius:6px; border:1px dashed #bdb9b2; display:grid; place-items:center; color:#8d8a84; font:400 18px 'Inter Tight'">+</div>`)}
+      <div style="font:400 9.5px 'IBM Plex Mono'; color:#8d8a84; text-align:center">3 OF 5 IN PLACE · MARATHON ACTIVE</div>
+    </div>`, "wall");
+  document.getElementById("instrument-icon").innerHTML = `<svg viewBox="0 0 120 120"><defs><linearGradient id="ib" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f2ee"/><stop offset="1" stop-color="#dcd9d3"/></linearGradient><radialGradient id="ik" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d1cec8"/></radialGradient></defs><rect width="120" height="120" fill="url(#ib)"/><rect x="26" y="44" width="68" height="34" rx="17" fill="#2b2b2a"/><circle cx="77" cy="61" r="13" fill="url(#ik)"/><circle cx="36" cy="30" r="4" fill="#f05a1a"/></svg>`;
+})();
+
+// =================== 03 CHRONOGRAPH ===================
+(function () {
+  const t = { bg: "#f2ece2", ink: "#151515", titleFont: "400 12px 'Inter Tight'", titleStyle: "letter-spacing:.24em; text-transform:uppercase; text-align:center", tabFont: "'Inter Tight'", tabBorder: "border-top:1px solid #d9d0c2", activeColor: "#b3261e" };
+  const RD = "#b3261e";
+  const subdial = (frac, size = 46) => {
+    let ticks = "";
+    for (let k = 0; k < 7; k++) { const a = -Math.PI / 2 + k / 7 * Math.PI * 2; ticks += `<line x1="${23 + Math.cos(a) * 17}" y1="${23 + Math.sin(a) * 17}" x2="${23 + Math.cos(a) * 21}" y2="${23 + Math.sin(a) * 21}" stroke="#151515" stroke-width="${k < Math.round(frac * 7) ? 2 : .7}"/>`; }
+    const a = -Math.PI / 2 + frac * Math.PI * 2;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 46 46"><circle cx="23" cy="23" r="22" fill="#ebe3d6"/><circle cx="23" cy="23" r="22" fill="none" stroke="#cdbfa9" stroke-width=".8"/>${ticks}
+      <line x1="23" y1="23" x2="${23 + Math.cos(a) * 15}" y2="${23 + Math.sin(a) * 15}" stroke="${frac >= 1 ? RD : "#151515"}" stroke-width="1.4" stroke-linecap="round"/><circle cx="23" cy="23" r="1.8" fill="#151515"/></svg>`;
+  };
+  // big day counter
+  let dayTicks = "";
+  for (let k = 0; k < 60; k++) { const a = -Math.PI / 2 + k / 60 * Math.PI * 2, on = k < 30; dayTicks += `<line x1="${70 + Math.cos(a) * 54}" y1="${70 + Math.sin(a) * 54}" x2="${70 + Math.cos(a) * (k % 5 ? 59 : 63)}" y2="${70 + Math.sin(a) * (k % 5 ? 59 : 63)}" stroke="${on ? "#151515" : "#c9bda9"}" stroke-width="${k % 5 ? .8 : 1.6}"/>`; }
+  phone("chrono-today", t, "Sunday · 27 · December", `
+    <div style="display:grid; place-items:center; padding:2px 0 8px">
+      <svg width="150" height="150" viewBox="0 0 140 140"><circle cx="70" cy="70" r="66" fill="#ebe3d6"/>${dayTicks}
+        <text x="70" y="70" text-anchor="middle" style="font:400 40px 'Bodoni Moda'; fill:#151515">3/6</text>
+        <text x="70" y="88" text-anchor="middle" style="font:400 7px 'Inter Tight'; letter-spacing:2px; fill:#7d725f">TODAY · STREAK 51</text>
+        <polygon points="70,8 66,1 74,1" fill="${RD}" transform="rotate(180 70 70)"/></svg>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px 8px; padding:0 18px">
+      ${HABITS.map((h, i) => `<div style="display:flex; align-items:center; gap:8px">${subdial(h[1] ? 1 : [0, 0, 0, 0.57, 0.43, 0.29][i])}<div style="font:${h[1] ? "italic 400" : "400"} 13px/1.15 'Bodoni Moda'; color:${h[1] ? "#151515" : "#7d725f"}">${h[0]}</div></div>`).join("")}
+    </div>`, "today");
+  // Year: bezel
+  const bez = stadium(CX, CY, RR + 14, LL);
+  let b = "";
+  for (let i = 0; i < 365; i++) {
+    const p = bez(dayT(i)), v = i < TODAY ? YEAR[i] : 0;
+    const isM = MS.includes(i);
+    const L = isM ? 12 : 3 + v * 9;
+    b += `<line x1="${p.x - p.nx * 2}" y1="${p.y - p.ny * 2}" x2="${p.x + p.nx * L}" y2="${p.y + p.ny * L}" stroke="${isM ? "#151515" : v >= .97 ? RD : i < TODAY ? "#151515" : "#cdbfa9"}" stroke-width="${isM ? 1.8 : .6}" opacity="${isM ? 1 : i < TODAY ? .35 + v * .65 : 1}"/>`;
+  }
+  const lab = stadium(CX, CY, RR - 6, LL);
+  const rom = ROMAN.map((m, i) => { const p = lab(dayT(MS[i])); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="middle" style="font:400 11px 'Bodoni Moda'; fill:#151515">${m}</text>`; }).join("");
+  const hand = bez(dayT(TODAY));
+  phone("chrono-year", t, "Chronometer · 2026", svg(`
+    <path d="${sPath(CX, CY, RR + 30, LL)}" fill="none" stroke="#151515" stroke-width="1.2"/>
+    <path d="${sPath(CX, CY, RR + 12, LL)}" fill="none" stroke="#151515" stroke-width=".5"/>
+    ${b}${rom}
+    <polygon points="${hand.x + hand.nx * 20},${hand.y + hand.ny * 20} ${hand.x + hand.nx * 28 - hand.ny * 4},${hand.y + hand.ny * 28 + hand.nx * 4} ${hand.x + hand.nx * 28 + hand.ny * 4},${hand.y + hand.ny * 28 - hand.nx * 4}" fill="${RD}"/>
+    <text x="${CX}" y="${CY - 50}" text-anchor="middle" style="font:400 9px 'Inter Tight'; letter-spacing:3px; fill:#7d725f">OTRO</text>
+    <text x="${CX}" y="${CY - 6}" text-anchor="middle" style="font:400 36px 'Bodoni Moda'; fill:#151515">${AVG}%</text>
+    <text x="${CX}" y="${CY + 44}" text-anchor="middle" style="font:italic 400 11px 'Bodoni Moda'; fill:#151515">${PERFECT} perfect days</text>
+    <text x="${CX}" y="${CY + 58}" text-anchor="middle" style="font:400 7px 'Inter Tight'; letter-spacing:2.5px; fill:#7d725f">BEST RUN 172</text>
+  `), "year");
+  // Wall: engraved caseback
+  const items = WALL.map(w => w[0].toUpperCase());
+  let rings = "";
+  rings += `<circle cx="141" cy="190" r="118" fill="#d8cfc0"/><circle cx="141" cy="190" r="112" fill="url(#steel)"/>`;
+  rings += `<defs><radialGradient id="steel" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#f3efe8"/><stop offset=".6" stop-color="#d9d2c6"/><stop offset="1" stop-color="#bdb3a3"/></radialGradient>
+    ${items.map((_, i) => `<path id="arc${i}" d="M ${141 - (100 - i * 14)} 190 A ${100 - i * 14} ${100 - i * 14} 0 1 1 ${141 + (100 - i * 14)} 190"/>`).join("")}</defs>`;
+  items.forEach((m, i) => {
+    const st = WALL[i][1];
+    rings += `<circle cx="141" cy="190" r="${100 - i * 14 + 5}" fill="none" stroke="#a99d8a" stroke-width=".4"/>
+      <text style="font:${st === "active" ? 600 : 400} 7px 'Inter Tight'; letter-spacing:1.6px; fill:${st === "active" ? RD : st === "done" ? "#151515" : "#9d917e"}"><textPath href="#arc${i}" startOffset="50%" text-anchor="middle">${m}${st === "done" ? " · " + WALL[i][2] : st === "active" ? " · IN PROGRESS" : ""}</textPath></text>`;
+  });
+  rings += `<text x="141" y="222" text-anchor="middle" style="font:italic 400 15px 'Bodoni Moda'; fill:#151515">Daniel</text><text x="141" y="236" text-anchor="middle" style="font:400 6.5px 'Inter Tight'; letter-spacing:2px; fill:#7d725f">EST. 2026</text>`;
+  phone("chrono-wall", t, "Caseback", svg(rings + `<text x="141" y="345" text-anchor="middle" style="font:400 9px 'Inter Tight'; letter-spacing:2px; fill:#7d725f">EACH FINISHED MILESTONE IS ENGRAVED</text>`, 380), "wall");
+  let it = ""; for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2; it += `<line x1="${60 + Math.cos(a) * 40}" y1="${60 + Math.sin(a) * 40}" x2="${60 + Math.cos(a) * (k % 5 ? 44 : 47)}" y2="${60 + Math.sin(a) * (k % 5 ? 44 : 47)}" stroke="#151515" stroke-width="${k % 5 ? .7 : 1.6}"/>`; }
+  document.getElementById("chrono-icon").innerHTML = `<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#f2ece2"/>${it}<line x1="60" y1="60" x2="60" y2="20" stroke="#b3261e" stroke-width="1.6" transform="rotate(32 60 60)"/><circle cx="60" cy="60" r="3" fill="#b3261e"/><text x="60" y="84" text-anchor="middle" style="font:400 11px 'Bodoni Moda'; fill:#151515">O</text></svg>`;
+})();
+
+// =================== 04 SENTIER ===================
+(function () {
+  const t = { bg: "#f2eee3", ink: "#1d1d1b", titleFont: "700 13px 'IBM Plex Sans Condensed'", titleStyle: "letter-spacing:.04em; text-transform:uppercase", tabFont: "'IBM Plex Sans Condensed'", tabBorder: "border-top:1px solid #d6cdb8", activeColor: "#1d1d1b" };
+  const Y = "#f2c200", RED = "#d52b1e";
+  const sign = (h, i) => `
+    <div style="display:flex; align-items:center; gap:0; margin:0 0 8px">
+      <div style="flex:1; height:40px; background:${Y}; clip-path:polygon(0 0, 92% 0, 100% 50%, 92% 100%, 0 100%); display:flex; align-items:center; padding:0 22px 0 10px; gap:8px">
+        ${h[1] ? `<span style="width:22px; height:14px; display:grid; grid-template-rows:1fr 1fr 1fr; border:1px solid #1d1d1b; flex:none"><i style="background:#fff"></i><i style="background:${RED}"></i><i style="background:#fff"></i></span>` : `<span style="width:22px; height:14px; border:1px dashed #1d1d1b; flex:none; opacity:.5"></span>`}
+        <span style="flex:1; font:${h[1] ? 700 : 600} 15px 'IBM Plex Sans Condensed'; color:#1d1d1b">${h[0]}</span>
+        <span style="font:400 11px 'IBM Plex Mono'; color:#1d1d1b">${h[2]}</span>
+      </div>
+    </div>`;
+  phone("sentier-today", t, "", `
+    <div style="padding:4px 18px">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:14px">
+        <div><div style="font:700 26px/1 'IBM Plex Sans Condensed'; white-space:nowrap">Sunday 27.12.</div><div style="font:400 11px 'IBM Plex Mono'; color:#7e6a52; margin-top:4px">STAGE 360 · 2 140 M</div></div>
+        <div style="text-align:right"><div style="font:700 30px/1 'IBM Plex Sans Condensed'">3/6</div><div style="font:400 11px 'IBM Plex Mono'; color:${RED}; margin-top:4px">+30 M TODAY</div></div>
+      </div>
+      <div style="width:6px; height:14px; background:#7b6a55; margin-left:14px"></div>
+      ${HABITS.map(sign).join("")}
+      <div style="width:6px; height:40px; background:#7b6a55; margin-left:14px; margin-top:-8px"></div>
+    </div>`, "today");
+  // Year: route over contours
+  let contours = "";
+  for (let k = 0; k < 9; k++) contours += `<path d="${sPath(CX + Math.sin(k) * 3, CY + Math.cos(k) * 4, 30 + k * 12, LL - 10 + k * 3)}" fill="none" stroke="#c29a72" stroke-width="${k % 4 === 0 ? 1.1 : .5}" opacity=".7"/>`;
+  const base = stadium(CX, CY, RR + 4, LL);
+  let pts = [];
+  const smooth = i => { let a = 0, n = 0; for (let k = -3; k <= 3; k++) { const j = i + k; if (j >= 0 && j < TODAY) { a += YEAR[j]; n++; } } return a / n; };
+  for (let i = 0; i < TODAY; i++) { const p = base(dayT(i)), e = smooth(i) * 26; pts.push(`${(p.x + p.nx * e).toFixed(1)},${(p.y + p.ny * e).toFixed(1)}`); }
+  const lab = stadium(CX, CY, RR + 40, LL);
+  const months = M.map((m, i) => { const p = lab(dayT(MS[i] + 15)); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="middle" style="font:600 8px 'IBM Plex Sans Condensed'; letter-spacing:.06em; fill:#7e6a52">${m}</text>`; }).join("");
+  const peaks = [118, 230, 330].map(d => { const p = base(dayT(d)); const e = smooth(d) * 26 + 8; return `<path d="M ${p.x + p.nx * e - 4} ${p.y + p.ny * e + 3} l 4 -7 l 4 7 z" fill="#1d1d1b"/>`; }).join("");
+  const here = base(dayT(TODAY - 1));
+  phone("sentier-year", t, "Loop trail 2026", svg(`
+    <rect x="0" y="0" width="${VW}" height="${VH}" fill="#f2eee3"/>
+    <ellipse cx="${CX + 30}" cy="${CY + 60}" rx="26" ry="16" fill="#8db0c7" opacity=".55"/>
+    ${contours}
+    <path d="${sPath(CX, CY, RR + 4, LL)}" fill="none" stroke="#8fa67a" stroke-width="12" opacity=".35"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="${RED}" stroke-width="1.6" stroke-linejoin="round"/>
+    ${peaks}${months}
+    <circle cx="${here.x + here.nx * smooth(TODAY - 1) * 26}" cy="${here.y + here.ny * smooth(TODAY - 1) * 26}" r="4.5" fill="${Y}" stroke="#1d1d1b" stroke-width="1.2"/>
+    <rect x="${CX - 54}" y="${CY - 34}" width="108" height="62" fill="#f2eee3" stroke="#1d1d1b" stroke-width="1"/>
+    <text x="${CX}" y="${CY - 12}" text-anchor="middle" style="font:700 22px 'IBM Plex Sans Condensed'; fill:#1d1d1b">2 140 m</text>
+    <text x="${CX}" y="${CY + 4}" text-anchor="middle" style="font:400 8px 'IBM Plex Mono'; fill:#7e6a52">CLIMBED · ${AVG}% AVG</text>
+    <text x="${CX}" y="${CY + 18}" text-anchor="middle" style="font:400 8px 'IBM Plex Mono'; fill:#7e6a52">1:25 000 · 1 HABIT = 10 M</text>
+  `), "year");
+  // Wall: elevation profile
+  const prof = [[10, 300], [40, 270], [70, 230], [95, 250], [125, 190], [150, 215], [180, 150], [205, 175], [235, 110], [262, 135], [282, 120]];
+  const flags = [[70, 230, "Half marathon", "done"], [125, 190, "24 books", "done"], [180, 150, "No sugar", "done"], [228, 120, "Marathon", "active"], [256, 132, "Hebrew", "next"]];
+  phone("sentier-wall", t, "Summits", svg(`
+    ${[0, 1, 2, 3, 4].map(k => `<line x1="0" x2="${VW}" y1="${110 + k * 50}" y2="${110 + k * 50}" stroke="#d6cdb8" stroke-width=".6"/><text x="6" y="${106 + k * 50}" style="font:400 7px 'IBM Plex Mono'; fill:#a8957a">${3000 - k * 500} M</text>`).join("")}
+    <polygon points="0,360 ${prof.map(p => p.join(",")).join(" ")} 282,360" fill="#8fa67a" opacity=".35"/>
+    <polyline points="${prof.map(p => p.join(",")).join(" ")}" fill="none" stroke="#1d1d1b" stroke-width="1.4"/>
+    ${flags.map(([x, y, n, s]) => `
+      <line x1="${x}" y1="${y}" x2="${x}" y2="${y - 34}" stroke="#1d1d1b" stroke-width="1"/>
+      ${s === "next" ? `<rect x="${x}" y="${y - 34}" width="14" height="9" fill="none" stroke="#1d1d1b" stroke-dasharray="2 1.5"/>` :
+        `<g transform="translate(${x} ${y - 34})"><rect width="14" height="9" fill="${s === "active" ? Y : "#fff"}" stroke="#1d1d1b" stroke-width=".8"/>${s === "done" ? `<rect y="3" width="14" height="3" fill="${RED}"/>` : ""}</g>`}
+      <text x="${x}" y="${y - 40}" text-anchor="middle" style="font:${s === "active" ? 700 : 600} 8.5px 'IBM Plex Sans Condensed'; fill:#1d1d1b">${n}</text>`).join("")}
+    <text x="141" y="400" text-anchor="middle" style="font:400 9px 'IBM Plex Mono'; fill:#7e6a52">3 SUMMITS · NEXT: MARATHON</text>
+  `, 420), "wall");
+  document.getElementById("sentier-icon").innerHTML = `<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#f2eee3"/>${[0, 1, 2, 3].map(k => `<rect x="${34 - k * 7}" y="${22 - k * 6}" width="${52 + k * 14}" height="${76 + k * 12}" rx="${26 + k * 7}" fill="none" stroke="#c29a72" stroke-width=".9"/>`).join("")}<polygon points="22,52 86,52 98,64 86,76 22,76" fill="#f2c200"/><rect x="30" y="58" width="16" height="12" fill="#fff" stroke="#1d1d1b" stroke-width=".8"/><rect x="30" y="62" width="16" height="4" fill="#d52b1e"/></svg>`;
+})();
+
+// =================== 05 CAHIER ===================
+(function () {
+  const t = { bg: "#f7f5f0", ink: "#3a3a38", titleFont: "italic 300 18px 'Newsreader'", tabFont: "'Instrument Sans'", tabBorder: "border-top:1px solid #e3ded4", activeColor: "#d2452d" };
+  const V = "#d2452d";
+  const dots = `background-image: radial-gradient(#d9d4ca 1px, transparent 1.2px); background-size: 16px 16px;`;
+  const stamp = (size, txt) => `<div style="width:${size}px; height:${size}px; border-radius:50%; border:2px solid ${V}; color:${V}; display:grid; place-items:center; font:500 ${size * .3}px 'Newsreader'; transform:rotate(-12deg); opacity:.9; flex:none">${txt}</div>`;
+  phone("cahier-today", t, "Sunday, the twenty-seventh", `
+    <div style="padding:0 22px; height:100%; ${dots}">
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0 10px">
+        <div style="font:400 12px 'Instrument Sans'; color:#8b877f">December · week 52</div>${stamp(46, "27")}
+      </div>
+      ${HABITS.map(h => `
+        <div style="display:flex; align-items:center; justify-content:space-between; height:44px; border-bottom:1px solid #e3ded4">
+          <span style="position:relative; font:${h[1] ? "italic 300" : "400"} 20px 'Newsreader'; color:${h[1] ? "#8b877f" : "#3a3a38"}">${h[0]}
+            ${h[1] ? `<svg style="position:absolute; left:-4px; top:50%; width:calc(100% + 8px); height:10px; transform:translateY(-40%)" viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0 6 C 20 3, 45 7, 70 4 S 95 5, 100 3" stroke="#3a3a38" stroke-width="1.4" fill="none"/></svg>` : ""}</span>
+          <span style="font:400 11px 'Instrument Sans'; color:#b2ada4">${h[1] ? "done" : ""}</span>
+        </div>`).join("")}
+      <div style="margin-top:16px; font:italic 300 15px 'Newsreader'; color:#8b877f">Three to go. The seal comes when the page is full.</div>
+    </div>`, "today");
+  // Year: pencil tally racetrack
+  const tr = stadium(CX, CY, RR + 6, LL);
+  let tally = "";
+  for (let i = 0; i < TODAY; i++) {
+    const v = YEAR[i]; if (v < .05) continue;
+    const p = tr(dayT(i)), L = 6 + v * 16, j = (R() - .5) * .25;
+    const nx = p.nx * Math.cos(j) - p.ny * Math.sin(j), ny = p.nx * Math.sin(j) + p.ny * Math.cos(j);
+    tally += `<line x1="${p.x}" y1="${p.y}" x2="${p.x + nx * L}" y2="${p.y + ny * L}" stroke="#3a3a38" stroke-width="${.7 + R() * .4}" stroke-linecap="round" opacity="${.45 + v * .45}"/>`;
+    if (v >= .97 && i % 3 === 0) tally += `<circle cx="${p.x + p.nx * (L + 6)}" cy="${p.y + p.ny * (L + 6)}" r="2.4" fill="none" stroke="${V}" stroke-width="1.2"/>`;
+  }
+  const lab = stadium(CX, CY, RR + 44, LL);
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].map((m, i) => { const p = lab(dayT(MS[i] + 15)); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="middle" style="font:italic 300 11px 'Newsreader'; fill:#8b877f">${m}</text>`; }).join("");
+  phone("cahier-year", t, "The year, in pencil", svg(`
+    <path d="${sPath(CX, CY, RR + 4, LL)}" fill="none" stroke="#3a3a38" stroke-width=".7" stroke-dasharray="1 3" opacity=".5"/>
+    ${tally}${months}
+    <text x="${CX}" y="${CY - 4}" text-anchor="middle" style="font:italic 300 46px 'Newsreader'; fill:#3a3a38">2026</text>
+    <text x="${CX}" y="${CY + 20}" text-anchor="middle" style="font:400 10px 'Instrument Sans'; fill:#8b877f">${AVG}% of days · ${PERFECT} seals</text>
+    <g transform="translate(${CX + 34} ${CY + 52}) rotate(-12)"><circle r="17" fill="none" stroke="${V}" stroke-width="2"/><text y="4" text-anchor="middle" style="font:500 10px 'Newsreader'; fill:${V}">${PERFECT}</text></g>
+  `), "year");
+  // Wall: bookshelf spines
+  const spine = (title, st, h, w) => `<div style="width:${w}px; height:${h}px; background:${st === "done" ? "#3a3a38" : st === "active" ? "#e9e4d9" : "transparent"}; ${st === "next" ? "border:1px dashed #b2ada4;" : st === "active" ? "border:1px solid #3a3a38;" : ""} color:${st === "done" ? "#f7f5f0" : "#3a3a38"}; writing-mode:vertical-rl; transform:rotate(180deg); font:italic 300 13px 'Newsreader'; padding:10px 0; display:flex; align-items:center; justify-content:flex-start; position:relative">
+    ${title}${st === "done" ? `<i style="position:absolute; bottom:-10px; left:42%; width:5px; height:22px; background:${V}"></i>` : ""}</div>`;
+  phone("cahier-wall", t, "The shelf", `
+    <div style="padding:20px 22px 0">
+      <div style="display:flex; align-items:flex-end; gap:6px; height:230px">
+        ${spine("Half marathon", "done", 200, 34)}${spine("Read 24 books", "done", 220, 30)}${spine("30 days no sugar", "done", 190, 32)}
+        ${spine("Marathon — writing it", "active", 210, 36)}${spine("Learn Hebrew basics", "next", 180, 32)}
+      </div>
+      <div style="height:3px; background:#3a3a38; margin-top:0"></div>
+      <div style="margin-top:16px; font:italic 300 15px 'Newsreader'; color:#8b877f">Three volumes finished. One on the desk.</div>
+    </div>`, "wall");
+  document.getElementById("cahier-icon").innerHTML = `<svg viewBox="0 0 120 120"><rect width="120" height="120" fill="#f7f5f0"/>${Array.from({length: 49}, (_, k) => `<circle cx="${12 + (k % 7) * 16}" cy="${12 + Math.floor(k / 7) * 16}" r=".9" fill="#d9d4ca"/>`).join("")}<g transform="translate(62 60) rotate(-12)"><circle r="26" fill="none" stroke="#d2452d" stroke-width="4"/><text y="9" text-anchor="middle" style="font:500 26px 'Newsreader'; fill:#d2452d">O</text></g></svg>`;
+})();
+</script>
+</body>
+</html>
