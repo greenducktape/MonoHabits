@@ -1,7 +1,11 @@
-"""Creates a realistic demo account on the LOCAL server for App Store screenshots."""
-import datetime, json, random, urllib.request
+"""Fills an account with a realistic year of habits (screenshots / App Review demo).
 
-B = "http://localhost:3000"
+usage: python3 seed_demo.py [server] [email] [password]
+default: local dev server, demo@example.com. Only ever resets the account it logs into.
+"""
+import datetime, json, random, sys, urllib.request
+
+B = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000"
 random.seed(7)
 
 
@@ -17,7 +21,8 @@ def call(m, p, b=None, t=None):
         return json.loads(e.read() or b"null")
 
 
-EMAIL, PW = "demo@example.com", "demodemo1"
+EMAIL = sys.argv[2] if len(sys.argv) > 2 else "demo@example.com"
+PW = sys.argv[3] if len(sys.argv) > 3 else "demodemo1"
 res = call("POST", "/api/auth/register", {"email": EMAIL, "password": PW, "client": "ios"})
 if not res.get("token"):
     res = call("POST", "/api/auth/login", {"email": EMAIL, "password": PW, "client": "ios"})
@@ -34,12 +39,12 @@ HABITS = [
     ("Journal", None, 0.55),
     ("Long run", [7], 0.8),
 ]
-today = datetime.date(2026, 12, 26)
-start = datetime.date(2026, 1, 1)
+today = datetime.date.today()
+start = today - datetime.timedelta(days=360)
 rows = []
 d = start
 while d < today:
-    month_boost = (d.month - 1) * 0.012  # gets better over the year
+    month_boost = ((d - start).days // 30) * 0.012  # gets better over the year
     for title, days, p in HABITS:
         if days and d.isoweekday() not in days:
             continue
@@ -51,8 +56,10 @@ while d < today:
             rows.append({"date": d.isoformat(), "title": title, "status": "skipped", "completed": False})
     d += datetime.timedelta(days=1)
 
-for i in range(0, len(rows), 1500):
-    call("POST", "/api/import", {"data": rows[i:i + 1500]}, T)
+# Small chunks: older servers cap JSON bodies at 100 kB.
+for i in range(0, len(rows), 400):
+    r = call("POST", "/api/import", {"data": rows[i:i + 400]}, T)
+    assert r and r.get("success"), r
 
 habits = call("GET", f"/api/habits?date={today}&include_inactive=1", None, T)
 by_title = {h["title"]: h for h in habits}
