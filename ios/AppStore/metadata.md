@@ -14,7 +14,7 @@
 | Age rating | 4+ (no objectionable content) |
 | Privacy policy URL | https://mono-habits.vercel.app/privacy.html |
 | Support URL | https://mono-habits.vercel.app/support.html |
-| Copyright | 2027 {{OPERATOR_NAME}} |
+| Copyright | 2027 Daniel Lizardo |
 | Encryption | Uses only standard HTTPS → exempt (already set: `ITSAppUsesNonExemptEncryption = NO`) |
 
 ## App Privacy ("nutrition label")
