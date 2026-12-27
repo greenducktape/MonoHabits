@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otro · Stadion · vista del año</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;800;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e8e3; color: #0e0e0e; font: 15px/1.5 "Inter Tight", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 48px 32px 90px; }
+  .kicker { font: 400 11px "JetBrains Mono"; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+  h1 { font: 900 46px/1 "Inter Tight"; letter-spacing: -.045em; margin: 10px 0 12px; }
+  .lead { max-width: 820px; color: #3d3d3a; margin: 0 0 30px; }
+  .rules { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 36px; }
+  .rules span { font: 400 11px "JetBrains Mono"; background: #f4f3ef; padding: 6px 10px; border: 1px solid #0e0e0e; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 34px 26px; }
+  .alt h2 { font: 900 22px/1.1 "Inter Tight"; letter-spacing: -.03em; margin: 8px 0 4px; }
+  .alt p { margin: 0 0 14px; font-size: 13.5px; color: #3d3d3a; min-height: 62px; }
+  .alt .num { font: 400 11px "JetBrains Mono"; color: #e1251b; }
+  .phone { width: 100%; max-width: 310px; aspect-ratio: 300 / 640; border-radius: 46px; padding: 9px; background: #111; box-shadow: 0 30px 60px -30px rgba(0,0,0,.45); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: #f4f3ef; display: flex; flex-direction: column; }
+  .status { display: flex; justify-content: space-between; padding: 14px 24px 0; font: 600 12px "Inter Tight"; height: 40px; }
+  .island { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 92px; height: 26px; background: #000; border-radius: 20px; }
+  .bar { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 20px 0; }
+  .bar b { font: 900 13px "Inter Tight"; letter-spacing: .02em; text-transform: uppercase; }
+  .bar span { font: 400 10px "JetBrains Mono"; }
+  .seg { display: flex; margin: 10px 20px 0; border: 1px solid #0e0e0e; }
+  .seg i { flex: 1; text-align: center; font: 400 9px "JetBrains Mono"; padding: 5px 0; font-style: normal; }
+  .seg i.on { background: #0e0e0e; color: #f4f3ef; }
+  .tabs { display: flex; justify-content: space-around; padding: 10px 10px 22px; border-top: 1px solid #0e0e0e; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+  .tabs span { opacity: .38; } .tabs span.on { opacity: 1; color: #e1251b; }
+  .verdict { margin-top: 12px; font-size: 12.5px; }
+  .verdict b { font: 400 10px "JetBrains Mono"; letter-spacing: .1em; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">Otro · Stadion · Vista del año · 5 alternativas</div>
+  <h1>La vuelta al año</h1>
+  <p class="lead">Las cinco cumplen tus reglas: los días se tocan (sin huecos entre líneas), los meses se separan con claridad, enero empieza abajo en la
+     línea de salida roja y el año corre en sentido antihorario, como una carrera en una pista de verdad. El punto rojo es hoy.</p>
+  <div class="rules"><span>SIN HUECOS ENTRE DÍAS</span><span>MESES SEPARADOS</span><span>SALIDA ABAJO · 1 ENE</span><span>ANTIHORARIO ↺</span><span>ROJO = PERFECTO / HOY</span></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+// ---------- data ----------
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const R = rng(11);
+const HAB = 6;
+// per-habit, per-day completion (for the lanes variant); day ratio derived from it
+const LANES = Array.from({length: HAB}, (_, h) => {
+  const base = [0.74, 0.64, 0.86, 0.42, 0.56, 0.36][h];
+  return Array.from({length: 365}, (_, i) => R() < Math.min(0.95, base + i / 365 * 0.08 + Math.sin(i / 19 + h) * 0.08));
+});
+const TODAY = 360;
+const YEAR = Array.from({length: 365}, (_, i) => LANES.reduce((a, l) => a + (l[i] ? 1 : 0), 0) / HAB);
+const AVG = Math.round(YEAR.slice(0, TODAY).reduce((a, b) => a + b, 0) / TODAY * 100);
+const PERFECT = YEAR.slice(0, TODAY).filter(v => v >= 1).length;
+const MS = [0,31,59,90,120,151,181,212,243,273,304,334,365];
+const MN = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const RED = "#e1251b", INK = "#0e0e0e", PAPER = "#f4f3ef";
+
+// ---------- geometry: stadium, starting at the BOTTOM centre, running COUNTER-CLOCKWISE ----------
+// (screen coords: y grows downward, so counter-clockwise = bottom → right → top → left)
+function track(cx, cy, r, l) {
+  const P = 2 * Math.PI * r + 4 * l, q = Math.PI * r / 2;
+  const arc = (x, y, a) => ({ x: x + r * Math.cos(a), y: y + r * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) });
+  return t => {
+    let s = ((t % 1) + 1) % 1 * P;
+    if (s < q) return arc(cx, cy + l, Math.PI / 2 - s / r); s -= q;                    // bottom → right
+    if (s < 2 * l) return { x: cx + r, y: cy + l - s, nx: 1, ny: 0 }; s -= 2 * l;       // right side, upward
+    if (s < Math.PI * r) return arc(cx, cy - l, -s / r); s -= Math.PI * r;              // top arc, right → left
+    if (s < 2 * l) return { x: cx - r, y: cy - l + s, nx: -1, ny: 0 }; s -= 2 * l;      // left side, downward
+    return arc(cx, cy + l, Math.PI - s / r);                                           // left → bottom
+  };
+}
+const CX = 141, CY = 236, RAD = 74, LEN = 96;
+const at = (r, t) => track(CX, CY, r, LEN)(t);
+// A filled cell between day boundaries t0..t1 and radii r0..r1. Neighbours share edges → no gaps.
+function cell(t0, t1, r0, r1, fill, extra = "") {
+  const steps = 2, pts = [];
+  for (let k = 0; k <= steps; k++) { const p = at(r0, t0 + (t1 - t0) * k / steps); pts.push(p); }
+  for (let k = steps; k >= 0; k--) { const p = at(r1, t0 + (t1 - t0) * k / steps); pts.push(p); }
+  return `<polygon points="${pts.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ")}" fill="${fill}" ${extra}/>`;
+}
+const dT = i => i / 365;
+function radial(t, r0, r1, stroke, w) { const a = at(r0, t), b = at(r1, t); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="${w}"/>`; }
+function label(text, t, r, style) { const p = at(r, t); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="middle" style="${style}">${text}</text>`; }
+function startLine(r0, r1) { return radial(0, r0 - 6, r1 + 6, RED, 2.4); }
+function todayDot(r) { const p = at(r, dT(TODAY + .5)); return `<circle cx="${p.x}" cy="${p.y}" r="3.6" fill="${RED}" stroke="${PAPER}" stroke-width="1.5"/>`; }
+function arrow(r) {
+  const a = at(r, 0.012), b = at(r, 0.045);
+  return `<path d="M ${a.x} ${a.y} Q ${(a.x + b.x) / 2 + 2} ${(a.y + b.y) / 2 + 2} ${b.x} ${b.y}" stroke="${INK}" stroke-width=".9" fill="none" marker-end="url(#ah)"/>`;
+}
+const defs = `<defs><marker id="ah" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="${INK}"/></marker></defs>`;
+function centre(lines) { return lines.map(([txt, dy, style]) => `<text x="${CX}" y="${CY + dy}" text-anchor="middle" style="${style}">${txt}</text>`).join(""); }
+const big = (v, dy = -14) => [v, dy, `font:900 46px 'Inter Tight'; letter-spacing:-3px; fill:${INK}`];
+const small = (v, dy, c = INK) => [v, dy, `font:400 8px 'JetBrains Mono'; fill:${c}`];
+
+// ---------- the five alternatives ----------
+const ALTS = [
+  {
+    name: "A · Barras",
+    desc: "Cada día es una barra pegada a la siguiente; su altura es el % cumplido. Meses alternan un fondo muy suave y llevan un filete negro de borde a borde. Lo más parecido a tu referencia.",
+    verdict: "Lectura: inmediata. Densidad: alta.",
+    draw() {
+      const r0 = RAD - 4, r1 = RAD + 32;
+      let g = "";
+      for (let m = 0; m < 12; m++) if (m % 2) g += cell(dT(MS[m]), dT(MS[m + 1]), r0, r1, "#e7e5df");
+      for (let i = 0; i < TODAY; i++) { const v = YEAR[i]; if (v > 0) g += cell(dT(i), dT(i + 1), r0, r0 + v * (r1 - r0), v >= 1 ? RED : INK); }
+      // month breaks: a paper cut through the bars + a black tick outside
+      for (let m = 1; m < 12; m++) g += radial(dT(MS[m]), r0 - 1, r1 + 1, PAPER, 2.2) + radial(dT(MS[m]), r1 + 2, r1 + 7, INK, 1.2);
+      for (let m = 0; m < 12; m++) g += label(MN[m], dT((MS[m] + MS[m + 1]) / 2), r1 + 13, `font:400 8px 'JetBrains Mono'; fill:${INK}`);
+      g += `<path d="M ${CX - r0} ${CY - LEN} A ${r0} ${r0} 0 0 1 ${CX + r0} ${CY - LEN} L ${CX + r0} ${CY + LEN} A ${r0} ${r0} 0 0 1 ${CX - r0} ${CY + LEN} Z" fill="none" stroke="${INK}" stroke-width="1"/>`;
+      g += startLine(r0, r1) + todayDot(r1 + 4) + arrow(r0 - 12);
+      g += centre([big(AVG + "%"), small("AVG · DAY 360/365", 4), small(`BEST RUN 172 · ${PERFECT} PERFECT`, 18, RED)]);
+      return g;
+    }
+  },
+  {
+    name: "B · Banda de calor",
+    desc: "Banda de ancho fijo, totalmente continua. El tono de cada día va de papel (0%) a negro (100%); los perfectos en rojo. Los meses se separan con un corte de papel de 2 px. Muy sereno.",
+    verdict: "Lectura: de un vistazo, el ritmo del año. Lo más elegante.",
+    draw() {
+      const r0 = RAD + 4, r1 = RAD + 26;
+      let g = "";
+      const tone = v => { const c = Math.round(232 - v * 218); return `rgb(${c},${c - 1},${c - 4})`; };
+      for (let i = 0; i < 365; i++) {
+        const v = YEAR[i], fut = i >= TODAY;
+        g += cell(dT(i), dT(i + 1), r0, r1, fut ? "#ebe9e3" : v >= 1 ? RED : tone(v));
+      }
+      for (let m = 0; m < 12; m++) g += radial(dT(MS[m]), r0 - 1, r1 + 1, PAPER, 2.2);
+      for (let m = 0; m < 12; m++) g += label(MN[m], dT((MS[m] + MS[m + 1]) / 2), r1 + 13, `font:400 8px 'JetBrains Mono'; fill:${INK}`);
+      g += startLine(r0, r1) + todayDot(r1 + 4) + arrow(r0 - 10);
+      g += centre([big(AVG + "%"), small("AVERAGE · 2026", 4)]);
+      // legend
+      for (let k = 0; k <= 5; k++) g += `<rect x="${CX - 36 + k * 12}" y="${CY + 16}" width="12" height="6" fill="${k === 5 ? RED : tone(k / 5)}"/>`;
+      g += small("0%", 32)[0] ? `<text x="${CX - 36}" y="${CY + 32}" style="font:400 7px 'JetBrains Mono'">0</text><text x="${CX + 36}" y="${CY + 32}" text-anchor="end" style="font:400 7px 'JetBrains Mono'">100</text>` : "";
+      return g;
+    }
+  },
+  {
+    name: "C · Carriles",
+    desc: "La pista de verdad: cada hábito es un carril. Un día cumplido pinta su tramo de carril; sin huecos entre días. Ves qué hábito sostiene tu año y cuál se cae, mes a mes.",
+    verdict: "Lectura: la más rica (hábito × día). Ideal con 3–8 hábitos.",
+    draw() {
+      const lane = 5.2, r0 = RAD - 2;
+      let g = "";
+      for (let h = 0; h < HAB; h++) {
+        const a = r0 + h * lane, b = a + lane - .8;
+        g += cell(0, 1, a, b, "#e7e5df");
+        for (let i = 0; i < TODAY; i++) if (LANES[h][i]) g += cell(dT(i), dT(i + 1), a, b, INK);
+      }
+      for (let i = 0; i < TODAY; i++) if (YEAR[i] >= 1) g += cell(dT(i), dT(i + 1), r0 + HAB * lane + 1, r0 + HAB * lane + 5, RED);
+      const r1 = r0 + HAB * lane + 5;
+      for (let m = 0; m < 12; m++) g += radial(dT(MS[m]), r0 - 3, r1 + 2, PAPER, 2);
+      for (let m = 0; m < 12; m++) g += label(MN[m], dT((MS[m] + MS[m + 1]) / 2), r1 + 11, `font:400 8px 'JetBrains Mono'; fill:${INK}`);
+      // lane numbers at the start line
+      for (let h = 0; h < HAB; h++) { const p = at(r0 + h * lane + lane / 2, -0.012); g += `<text x="${p.x}" y="${p.y + 1}" text-anchor="middle" dominant-baseline="middle" style="font:700 4.5px 'JetBrains Mono'; fill:${INK}">${h + 1}</text>`; }
+      g += startLine(r0, r1) + todayDot(r1 + 3);
+      g += centre([big(AVG + "%", -26), small("1 READ · 2 WORKOUT · 3 PRAY", -8), small("4 NO PHONE · 5 STEPS · 6 JOURNAL", 4), small(`${PERFECT} PERFECT DAYS`, 22, RED)]);
+      return g;
+    }
+  },
+  {
+    name: "D · Onda",
+    desc: "Como la forma de onda de un audio: cada día crece hacia fuera y hacia dentro desde la línea central de la pista. Continuo, rítmico; los meses son cortes limpios con su número.",
+    verdict: "Lectura: buena. La más gráfica y llamativa.",
+    draw() {
+      const mid = RAD + 14, amp = 17;
+      let g = "";
+      for (let i = 0; i < TODAY; i++) { const v = YEAR[i]; if (v > 0) g += cell(dT(i), dT(i + 1), mid - v * amp, mid + v * amp, v >= 1 ? RED : INK); }
+      g += `<path d="M ${CX - mid} ${CY - LEN} A ${mid} ${mid} 0 0 1 ${CX + mid} ${CY - LEN} L ${CX + mid} ${CY + LEN} A ${mid} ${mid} 0 0 1 ${CX - mid} ${CY + LEN} Z" fill="none" stroke="${INK}" stroke-width=".6"/>`;
+      for (let m = 0; m < 12; m++) g += radial(dT(MS[m]), mid - amp - 2, mid + amp + 2, PAPER, 2.4);
+      for (let m = 0; m < 12; m++) g += label(String(m + 1).padStart(2, "0"), dT((MS[m] + MS[m + 1]) / 2), mid + amp + 11, `font:700 8px 'JetBrains Mono'; fill:${INK}`);
+      g += startLine(mid - amp, mid + amp) + todayDot(mid + amp + 4);
+      g += centre([big(AVG + "%"), small("2026 · AVERAGE", 4), small(`${PERFECT} PERFECT`, 18, RED)]);
+      return g;
+    }
+  },
+  {
+    name: "E · Doce vueltas parciales",
+    desc: "Cada mes es su propio tramo de pista, separado del siguiente por un hueco visible, con su media escrita dentro. Los días se tocan; los meses se leen como parciales de una carrera.",
+    verdict: "Lectura: la separación de meses más clara. Muestra la media mensual.",
+    draw() {
+      const r0 = RAD - 2, r1 = RAD + 30, gap = 1.6;
+      let g = "";
+      for (let m = 0; m < 12; m++) {
+        const a = MS[m] + gap / 2, b = MS[m + 1] - gap / 2;
+        g += cell(dT(a), dT(b), r0, r1, m <= 11 && MS[m] < TODAY ? "#e7e5df" : "#efede8");
+        for (let i = MS[m]; i < MS[m + 1] && i < TODAY; i++) {
+          const v = YEAR[i]; if (!v) continue;
+          const t0 = Math.max(i, a), t1 = Math.min(i + 1, b); if (t1 <= t0) continue;
+          g += cell(dT(t0), dT(t1), r0, r0 + v * (r1 - r0 - 9), v >= 1 ? RED : INK);
+        }
+        const days = YEAR.slice(MS[m], Math.min(MS[m + 1], TODAY));
+        const avg = days.length ? Math.round(days.reduce((x, y) => x + y, 0) / days.length * 100) : 0;
+        g += label(avg + "", dT((MS[m] + MS[m + 1]) / 2), r1 - 4, `font:700 7.5px 'JetBrains Mono'; fill:${INK}`);
+        g += label(MN[m], dT((MS[m] + MS[m + 1]) / 2), r1 + 10, `font:400 8px 'JetBrains Mono'; fill:${INK}`);
+      }
+      g += startLine(r0, r1) + todayDot(r1 + 3);
+      g += centre([big(AVG + "%"), small("SPLITS = MONTHLY AVG", 4), small("BEST: NOV 81", 18, RED)]);
+      return g;
+    }
+  },
+];
+
+const grid = document.getElementById("grid");
+ALTS.forEach((alt, k) => {
+  const el = document.createElement("div");
+  el.className = "alt";
+  el.innerHTML = `
+    <div class="num">0${k + 1}</div><h2>${alt.name}</h2><p>${alt.desc}</p>
+    <div class="phone"><div class="screen">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span style="letter-spacing:2px">●●● ▮</span></div>
+      <div class="bar"><b>Year · 2026</b><span>‹ 2025</span></div>
+      <div class="seg"><i>WEEK</i><i>MONTH</i><i class="on">YEAR</i></div>
+      <svg viewBox="0 0 282 470" style="flex:1; width:100%">${defs}${alt.draw()}</svg>
+      <div class="tabs"><span>Today</span><span class="on">Year</span><span>Friends</span><span>Wall</span><span>Settings</span></div>
+    </div></div>
+    <div class="verdict"><b>VEREDICTO</b> · ${alt.verdict}</div>`;
+  grid.appendChild(el);
+});
+</script>
+</body>
+</html>
