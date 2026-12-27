@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otro · 5 direcciones de marca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,400&family=Instrument+Sans:wght@400;600&family=Instrument+Serif:ital@0;1&family=DM+Serif+Display&family=DM+Sans:wght@400;600&family=Inter+Tight:wght@400;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1b1b1b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#efeee9; color:var(--ink); font: 15px/1.5 "Instrument Sans", system-ui, sans-serif; }
+  header.top { max-width: 1240px; margin: 0 auto; padding: 48px 28px 8px; }
+  header.top h1 { font: 700 34px/1.1 "Inter Tight", sans-serif; letter-spacing:-.02em; margin:0 0 8px; }
+  header.top p { max-width: 760px; color:#555; margin: 0; }
+  nav.jump { max-width:1240px; margin: 18px auto 0; padding: 0 28px; display:flex; gap:8px; flex-wrap:wrap; }
+  nav.jump a { text-decoration:none; color:inherit; border:1.5px solid #1b1b1b; padding:6px 12px; border-radius:999px; font-size:13px; }
+  section.board { max-width: 1240px; margin: 36px auto; padding: 32px 28px; border-radius: 28px; }
+  .board-head { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; margin-bottom: 22px; }
+  .num { font: 700 13px "Space Mono", monospace; letter-spacing:.1em; opacity:.6; }
+  .board h2 { margin: 2px 0 4px; font-size: 40px; line-height:1; }
+  .tagline { font-size: 17px; opacity:.8; max-width: 620px; }
+  .grid { display:grid; grid-template-columns: 330px 1fr 1fr; gap: 22px; }
+  @media (max-width: 1080px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .panel { border-radius: 18px; padding: 18px; }
+  .label { font: 700 11px "Space Mono", monospace; letter-spacing: .12em; text-transform: uppercase; opacity:.55; margin-bottom: 10px; }
+  .swatches { display:flex; gap:8px; flex-wrap:wrap; }
+  .sw { width: 54px; }
+  .sw i { display:block; height: 54px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+  .sw span { display:block; font: 10px/1.3 "Space Mono", monospace; margin-top: 4px; opacity:.7; }
+  ul.notes { margin: 0; padding-left: 18px; }
+  ul.notes li { margin: 4px 0; }
+  .phone { width: 100%; max-width: 320px; margin: 0 auto; aspect-ratio: 9/19.5; border-radius: 40px; padding: 14px; position:relative; overflow:hidden; }
+  .screen { width:100%; height:100%; border-radius: 30px; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap: 10px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+  .effort { display:flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-top: 18px; }
+  .effort b { font-weight: 600; }
+  svg { display:block; }
+  .moment { font-size: 14px; }
+  footer { max-width:1240px; margin: 40px auto 80px; padding: 0 28px; color:#555; }
+
+  /* 1 · Riso */
+  #riso { background: #e8e0cf; color:#232020; }
+  #riso h2 { font-family: "Archivo Narrow"; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; }
+  #riso .panel { background: rgba(255,255,255,.35); }
+  #riso .phone { background:#1f1d1b; }
+  #riso .screen { background:#e9e1d0; font-family:"Archivo Narrow"; }
+
+  /* 2 · Gems */
+  #gems { background: #f3efe9; color:#2a2522; }
+  #gems h2 { font-family: "Fraunces"; font-weight: 300; font-style: italic; }
+  #gems .panel { background: #fff; box-shadow: 0 1px 0 rgba(0,0,0,.04); }
+  #gems .phone { background:#d9d2c8; }
+  #gems .screen { background: #f7f4ef; font-family:"Fraunces"; }
+
+  /* 3 · Zen */
+  #zen { background: #dcd7ce; color:#2f2d29; }
+  #zen h2 { font-family: "Instrument Serif"; font-weight: 400; }
+  #zen .panel { background: rgba(255,255,255,.4); }
+  #zen .phone { background:#8d877c; }
+  #zen .screen { background: #e7e2d8; font-family:"Instrument Sans"; }
+
+  /* 4 · Ceramic */
+  #ceramic { background: #f1ebe3; color:#3a2a22; }
+  #ceramic h2 { font-family: "DM Serif Display"; font-weight: 400; }
+  #ceramic .panel { background: #fbf7f1; }
+  #ceramic .phone { background:#c56a4a; }
+  #ceramic .screen { background: #f8f2ea; font-family:"DM Sans"; }
+
+  /* 5 · Swiss track */
+  #swiss { background: #ffffff; color:#111; border: 1px solid #e6e6e6; }
+  #swiss h2 { font-family: "Inter Tight"; font-weight: 900; letter-spacing: -.04em; }
+  #swiss .panel { background: #f5f5f5; }
+  #swiss .phone { background:#111; }
+  #swiss .screen { background: #fff; font-family:"Inter Tight"; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="num">OTRO · DIRECCIONES DE MARCA · DIC 2026</div>
+  <h1>Cinco mundos para Otro</h1>
+  <p>Todas minimalistas, ninguna neón ni azul oscuro. Cada una cambia tres cosas a la vez: cómo se siente marcar un hábito,
+     cómo se ve tu año (el racetrack) y qué es el muro. Los objetos 3D (gemas, piedras, azulejos) se harían en Blender y se
+     exportan como imágenes/USDZ; aquí están aproximados con SVG.</p>
+</header>
+<nav class="jump">
+  <a href="#riso">01 Riso Zine</a><a href="#gems">02 Gabinete de gemas</a><a href="#zen">03 Jardín de piedras</a>
+  <a href="#ceramic">04 Azulejo</a><a href="#swiss">05 Pista suiza</a>
+</nav>
+
+<!-- 1 RISO -->
+<section class="board" id="riso">
+  <div class="board-head">
+    <div>
+      <div class="num">01</div>
+      <h2>Riso Zine</h2>
+      <div class="tagline">Tu año como un fanzine impreso en risografía: papel kraft, tintas que se pisan, grano. Cálido, indie, hecho a mano.</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Paleta · tintas riso</div>
+      <div class="swatches">
+        <div class="sw"><i style="background:#e9e1d0"></i><span>Kraft</span></div>
+        <div class="sw"><i style="background:#e8543b"></i><span>Bermellón</span></div>
+        <div class="sw"><i style="background:#2e5bba"></i><span>Cobalto</span></div>
+        <div class="sw"><i style="background:#e9b53b"></i><span>Girasol</span></div>
+        <div class="sw"><i style="background:#4f7a4a"></i><span>Musgo</span></div>
+        <div class="sw"><i style="background:#232020"></i><span>Tinta</span></div>
+      </div>
+      <div class="label" style="margin-top:18px">Tipografía</div>
+      <div style="font:700 26px 'Archivo Narrow'; text-transform:uppercase">ARCHIVO NARROW</div>
+      <div style="font:400 14px 'Space Mono'">Space Mono para números</div>
+      <div class="label" style="margin-top:18px">Al completar un hábito</div>
+      <div class="moment">El hábito se "imprime": un trazo de tinta aparece con un leve desfase de registro (dos capas de color que no coinciden del todo) y un sonido de sello. El racetrack suma una raya.</div>
+      <div class="label" style="margin-top:18px">El muro</div>
+      <div class="moment">Un tablón de carteles pegados: cada meta es un póster riso; la actual lleva cinta adhesiva amarilla.</div>
+      <div class="effort"><span><b>3D:</b> no</span><span><b>Esfuerzo:</b> bajo</span><span><b>Riesgo:</b> textura de grano en móvil</span></div>
+    </div>
+    <div class="panel"><div class="label">Año · racetrack</div><div class="phone"><div class="screen" id="riso-track"></div></div></div>
+    <div class="panel"><div class="label">Hoy · muro · icono</div><div id="riso-today"></div></div>
+  </div>
+</section>
+
+<!-- 2 GEMS -->
+<section class="board" id="gems">
+  <div class="board-head">
+    <div>
+      <div class="num">02</div>
+      <h2>Gabinete de gemas</h2>
+      <div class="tagline">Cada hábito es una piedra preciosa. Completarlo pule la gema; los días perfectos dejan un cristal en tu colección. Lujo silencioso, como una vitrina de museo.</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Paleta · gemas apagadas sobre lino</div>
+      <div class="swatches">
+        <div class="sw"><i style="background:#f7f4ef"></i><span>Lino</span></div>
+        <div class="sw"><i style="background:#9b2c3a"></i><span>Rubí</span></div>
+        <div class="sw"><i style="background:#2f6b57"></i><span>Esmeralda</span></div>
+        <div class="sw"><i style="background:#34508f"></i><span>Zafiro</span></div>
+        <div class="sw"><i style="background:#c9962f"></i><span>Topacio</span></div>
+        <div class="sw"><i style="background:#6d4c8a"></i><span>Amatista</span></div>
+      </div>
+      <div class="label" style="margin-top:18px">Tipografía</div>
+      <div style="font:italic 300 28px 'Fraunces'">Fraunces Light Italic</div>
+      <div style="font:400 14px 'Instrument Sans'">Instrument Sans para la interfaz</div>
+      <div class="label" style="margin-top:18px">Al completar un hábito</div>
+      <div class="moment">La gema del hábito gira y destella (render 3D de Blender, 0,6 s) y cae en su hueco de terciopelo con un "clic" háptico. Sin completar es mate; completado, brilla.</div>
+      <div class="label" style="margin-top:18px">El muro</div>
+      <div class="moment">Una vitrina: cada meta es una gema grande en su pedestal. Las completadas brillan, la actual se está tallando.</div>
+      <div class="effort"><span><b>3D:</b> sí, 5–8 gemas en Blender</span><span><b>Esfuerzo:</b> alto</span><span><b>Lo más memorable</b></span></div>
+    </div>
+    <div class="panel"><div class="label">Año · racetrack</div><div class="phone"><div class="screen" id="gems-track"></div></div></div>
+    <div class="panel"><div class="label">Hoy · muro · icono</div><div id="gems-today"></div></div>
+  </div>
+</section>
+
+<!-- 3 ZEN -->
+<section class="board" id="zen">
+  <div class="board-head">
+    <div>
+      <div class="num">03</div>
+      <h2>Jardín de piedras</h2>
+      <div class="tagline">Wabi-sabi. Cada día es un canto rodado en un jardín de grava rastrillada. Calmado, táctil, sin prisa: la constancia como meditación.</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Paleta · piedra, arena, musgo</div>
+      <div class="swatches">
+        <div class="sw"><i style="background:#e7e2d8"></i><span>Arena</span></div>
+        <div class="sw"><i style="background:#b9b2a5"></i><span>Grava</span></div>
+        <div class="sw"><i style="background:#6f6a61"></i><span>Basalto</span></div>
+        <div class="sw"><i style="background:#2f2d29"></i><span>Pizarra</span></div>
+        <div class="sw"><i style="background:#6b7d4f"></i><span>Musgo</span></div>
+        <div class="sw"><i style="background:#c46f4d"></i><span>Arcilla</span></div>
+      </div>
+      <div class="label" style="margin-top:18px">Tipografía</div>
+      <div style="font:400 30px 'Instrument Serif'">Instrument Serif</div>
+      <div style="font:400 14px 'Instrument Sans'">Instrument Sans</div>
+      <div class="label" style="margin-top:18px">Al completar un hábito</div>
+      <div class="moment">Una piedra 3D (arcilla mate, Blender) se posa sobre la grava con un sonido suave de piedra; la grava se ondula a su alrededor. Si fallas, solo queda la grava lisa, sin castigo.</div>
+      <div class="label" style="margin-top:18px">El muro</div>
+      <div class="moment">Un cairn: las metas se apilan como piedras en equilibrio. La actual flota encima, esperando su sitio.</div>
+      <div class="effort"><span><b>3D:</b> sí, 6 piedras + grava</span><span><b>Esfuerzo:</b> medio</span><span><b>Lo más tranquilo</b></span></div>
+    </div>
+    <div class="panel"><div class="label">Año · racetrack</div><div class="phone"><div class="screen" id="zen-track"></div></div></div>
+    <div class="panel"><div class="label">Hoy · muro · icono</div><div id="zen-today"></div></div>
+  </div>
+</section>
+
+<!-- 4 CERAMIC -->
+<section class="board" id="ceramic">
+  <div class="board-head">
+    <div>
+      <div class="num">04</div>
+      <h2>Azulejo</h2>
+      <div class="tagline">Cerámica esmaltada. Cada día cuece un azulejo; tu año es una pared de azulejos que tú mismo vas poniendo. Mediterráneo, artesanal, brillante pero suave.</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Paleta · esmaltes</div>
+      <div class="swatches">
+        <div class="sw"><i style="background:#f8f2ea"></i><span>Engobe</span></div>
+        <div class="sw"><i style="background:#c56a4a"></i><span>Terracota</span></div>
+        <div class="sw"><i style="background:#9cb8a3"></i><span>Celadón</span></div>
+        <div class="sw"><i style="background:#2f5d8c"></i><span>Azul cobalto</span></div>
+        <div class="sw"><i style="background:#d9a441"></i><span>Ocre</span></div>
+        <div class="sw"><i style="background:#3a2a22"></i><span>Barro</span></div>
+      </div>
+      <div class="label" style="margin-top:18px">Tipografía</div>
+      <div style="font:400 30px 'DM Serif Display'">DM Serif Display</div>
+      <div style="font:400 14px 'DM Sans'">DM Sans</div>
+      <div class="label" style="margin-top:18px">Al completar un hábito</div>
+      <div class="moment">El azulejo pasa de bizcocho mate a esmaltado brillante con un reflejo que recorre la superficie (shader de brillo 3D). Días perfectos: azulejo con dibujo.</div>
+      <div class="label" style="margin-top:18px">El muro</div>
+      <div class="moment">Literalmente una pared de azulejos: cada meta es un panel decorado; al completarla se "cuece" y se fija.</div>
+      <div class="effort"><span><b>3D:</b> opcional (brillo)</span><span><b>Esfuerzo:</b> medio</span><span><b>Encaja con "el muro"</b></span></div>
+    </div>
+    <div class="panel"><div class="label">Año · racetrack</div><div class="phone"><div class="screen" id="ceramic-track"></div></div></div>
+    <div class="panel"><div class="label">Hoy · muro · icono</div><div id="ceramic-today"></div></div>
+  </div>
+</section>
+
+<!-- 5 SWISS -->
+<section class="board" id="swiss">
+  <div class="board-head">
+    <div>
+      <div class="num">05</div>
+      <h2>Pista suiza</h2>
+      <div class="tagline">Estilo tipográfico internacional y pista de atletismo. Blanco, negro, un solo rojo. Cada hábito es un carril; el año es una vuelta a la pista. Preciso como un cronómetro.</div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Paleta · pista</div>
+      <div class="swatches">
+        <div class="sw"><i style="background:#ffffff"></i><span>Blanco</span></div>
+        <div class="sw"><i style="background:#111111"></i><span>Negro</span></div>
+        <div class="sw"><i style="background:#e30613"></i><span>Rojo señal</span></div>
+        <div class="sw"><i style="background:#c8553d"></i><span>Tartán</span></div>
+        <div class="sw"><i style="background:#d9d9d9"></i><span>Cal</span></div>
+        <div class="sw"><i style="background:#8a8a8a"></i><span>Grafito</span></div>
+      </div>
+      <div class="label" style="margin-top:18px">Tipografía</div>
+      <div style="font:900 30px 'Inter Tight'; letter-spacing:-.04em">Inter Tight Black</div>
+      <div style="font:400 14px 'Space Mono'">Space Mono para tiempos</div>
+      <div class="label" style="margin-top:18px">Al completar un hábito</div>
+      <div class="moment">El carril del hábito se rellena de rojo como una barra de progreso y el contador gira como un marcador de estadio. Seco, satisfactorio, cero adornos.</div>
+      <div class="label" style="margin-top:18px">El muro</div>
+      <div class="moment">Un panel de salidas tipo estación (split-flap): cada meta es una fila que pasa de "PRÓXIMA" a "EN CURSO" a "LLEGADA".</div>
+      <div class="effort"><span><b>3D:</b> no</span><span><b>Esfuerzo:</b> bajo</span><span><b>Lo más limpio</b></span></div>
+    </div>
+    <div class="panel"><div class="label">Año · racetrack</div><div class="phone"><div class="screen" id="swiss-track"></div></div></div>
+    <div class="panel"><div class="label">Hoy · muro · icono</div><div id="swiss-today"></div></div>
+  </div>
+</section>
+
+<footer>
+  Elige una (o mezcla: p. ej. la pista de la 05 con las gemas de la 02). Con la elección hago el sistema de diseño completo,
+  el racetrack interactivo (toca un día → detalle) y el muro nuevo en la app.
+</footer>
+
+<script>
+// ---------- shared data: a seeded year of completion ratios ----------
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const r = rng(42);
+const YEAR = Array.from({length: 365}, (_, i) => {
+  const trend = 0.45 + i / 365 * 0.35;
+  const v = trend + (r() - 0.5) * 0.6;
+  return r() < 0.06 ? 0 : Math.max(0, Math.min(1, v));
+});
+const AVG = Math.round(YEAR.reduce((a, b) => a + b, 0) / 365 * 100);
+const MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const MONTH_START = [0,31,59,90,120,151,181,212,243,273,304,334];
+
+// Stadium ("racetrack") geometry: two straights joined by semicircles.
+// Returns point + outward normal for t in [0,1), starting at top centre, clockwise.
+function stadium(cx, cy, R, L) {
+  const P = 2 * Math.PI * R + 4 * L;
+  return function (t) {
+    let s = ((t % 1) + 1) % 1 * P;
+    const q = Math.PI * R / 2;
+    let a;
+    if (s < q) { a = -Math.PI/2 + s / R; return arc(cx, cy - L, a); }
+    s -= q;
+    if (s < 2 * L) return { x: cx + R, y: cy - L + s, nx: 1, ny: 0 };
+    s -= 2 * L;
+    if (s < Math.PI * R) { a = s / R; return arc(cx, cy + L, a); }
+    s -= Math.PI * R;
+    if (s < 2 * L) return { x: cx - R, y: cy + L - s, nx: -1, ny: 0 };
+    s -= 2 * L;
+    a = Math.PI + s / R; return arc(cx, cy - L, a);
+    function arc(x, y, ang) { return { x: x + R * Math.cos(ang), y: y + R * Math.sin(ang), nx: Math.cos(ang), ny: Math.sin(ang) }; }
+  };
+}
+function stadiumPath(cx, cy, R, L) {
+  return `M ${cx - R} ${cy - L} A ${R} ${R} 0 0 1 ${cx + R} ${cy - L} L ${cx + R} ${cy + L} A ${R} ${R} 0 0 1 ${cx - R} ${cy + L} Z`;
+}
+function monthLabels(cx, cy, R, L, off, style) {
+  const f = stadium(cx, cy, R + off, L);
+  return MONTHS.map((m, i) => {
+    const p = f((MONTH_START[i] + 15) / 365);
+    return `<text x="${p.x}" y="${p.y}" text-anchor="middle" dominant-baseline="middle" style="${style}">${m}</text>`;
+  }).join("");
+}
+function phoneChrome(title, bg, fg, font, extraTop = "") {
+  return `<div style="padding:14px 18px 6px; display:flex; justify-content:space-between; font:600 11px ${font}; color:${fg}"><span>9:41</span><span>●●● ▮</span></div>
+  <div style="text-align:center; font:700 13px ${font}; letter-spacing:.14em; color:${fg}; padding:6px 0 10px">${title}</div>${extraTop}`;
+}
+const W = 280, H = 430, CX = 140, CY = 215, RAD = 80, LEN = 88;
+
+// ---------- 1 RISO ----------
+(function () {
+  const f = stadium(CX, CY, RAD, LEN);
+  const inks = ["#e8543b", "#2e5bba", "#e9b53b", "#4f7a4a"];
+  let ticks = "";
+  YEAR.forEach((v, i) => {
+    const p = f(i / 365), len = 5 + v * 20;
+    const c = v === 0 ? "#cfc6b4" : inks[Math.floor(r() * 4)];
+    const jx = (r() - .5) * 1.2, jy = (r() - .5) * 1.2;
+    ticks += `<line x1="${p.x + p.nx * 4 + jx}" y1="${p.y + p.ny * 4 + jy}" x2="${p.x + p.nx * (4 + len) + jx}" y2="${p.y + p.ny * (4 + len) + jy}" stroke="${c}" stroke-width="2.3" stroke-linecap="round" opacity="${0.55 + v * .4}" style="mix-blend-mode:multiply"/>`;
+  });
+  document.getElementById("riso-track").innerHTML = phoneChrome("TRENDS", "#e9e1d0", "#232020", "'Archivo Narrow'") + `
+  <svg viewBox="0 0 ${W} ${H}" style="flex:1">
+    <defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .12  0 0 0 0 .1  0 0 0 0 .08  0 0 0 .35 0"/><feComposite in2="SourceGraphic" operator="in"/></filter></defs>
+    <g>${ticks}</g>
+    ${monthLabels(CX, CY, RAD, LEN, 40, "font:700 11px 'Archivo Narrow'; fill:#232020")}
+    <text x="${CX}" y="${CY - 6}" text-anchor="middle" style="font:700 46px 'Archivo Narrow'; fill:#232020">2026</text>
+    <text x="${CX}" y="${CY + 22}" text-anchor="middle" style="font:400 15px 'Space Mono'; fill:#232020">${AVG}% avg</text>
+    <rect width="${W}" height="${H}" filter="url(#grain)" opacity=".16"/>
+  </svg>`;
+  document.getElementById("riso-today").innerHTML = `
+    <div style="font-family:'Archivo Narrow'">
+      ${["Read 20 pages|#e8543b|1", "Workout|#2e5bba|1", "Pray|#e9b53b|0", "No phone in bed|#4f7a4a|0"].map(s => { const [t, c, d] = s.split("|");
+        return `<div class="row" style="padding:12px 14px; margin-bottom:8px; background:${d === "1" ? c : "transparent"}; color:${d === "1" && c !== "#e9b53b" ? "#f3ecdc" : "#232020"}; border:2px solid #232020; box-shadow:3px 3px 0 ${c}; font:700 17px 'Archivo Narrow'; text-transform:uppercase; letter-spacing:.02em">
+          <span>${t}</span><span style="font:700 14px 'Space Mono'">${d === "1" ? "✕" : "○"}</span></div>`; }).join("")}
+      <div class="label" style="margin-top:16px">Muro</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px">
+        ${["HALF MARATHON|#e8543b|-2", "24 BOOKS|#2e5bba|1.5", "NO SUGAR|#4f7a4a|-1", "MARATHON|#e9b53b|2", "HEBREW|#cfc6b4|-1.5", "+|transparent|0"].map(s => { const [t, c, rot] = s.split("|");
+          return `<div style="aspect-ratio:3/4; background:${c}; transform:rotate(${rot}deg); border:${c === "transparent" ? "2px dashed #232020" : "none"}; display:flex; align-items:flex-end; padding:6px; font:700 11px 'Archivo Narrow'; color:#232020; position:relative">${c === "#e9b53b" ? '<i style="position:absolute; top:-6px; left:30%; width:40%; height:12px; background:#f6e7a0; opacity:.8"></i>' : ""}${t}</div>`; }).join("")}
+      </div>
+      <div class="label" style="margin-top:16px">Icono</div>
+      <div style="width:76px; height:76px; border-radius:18px; background:#e9e1d0; position:relative; overflow:hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1)">
+        <div style="position:absolute; inset:16px; border-radius:999px; border:7px solid #e8543b; mix-blend-mode:multiply"></div>
+        <div style="position:absolute; inset:19px 13px 13px 19px; border-radius:999px; border:7px solid #2e5bba; mix-blend-mode:multiply; opacity:.85"></div>
+      </div>
+    </div>`;
+})();
+
+// ---------- 2 GEMS ----------
+(function () {
+  const f = stadium(CX, CY, RAD, LEN);
+  const gems = [["#9b2c3a", "#e07a86"], ["#2f6b57", "#8fd1b3"], ["#34508f", "#9db4ec"], ["#c9962f", "#f3d58b"], ["#6d4c8a", "#c4a6e2"]];
+  let defs = gems.map((g, i) => `<linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${g[1]}"/><stop offset=".55" stop-color="${g[0]}"/><stop offset="1" stop-color="#1a1414"/></linearGradient>`).join("");
+  let marks = "";
+  YEAR.forEach((v, i) => {
+    if (i % 2) return; // every other day so facets stay readable
+    const p = f(i / 365);
+    const s = v === 0 ? 0 : 2 + v * 5.5;
+    const x = p.x + p.nx * 14, y = p.y + p.ny * 14;
+    if (s === 0) { marks += `<circle cx="${x}" cy="${y}" r="1.3" fill="#cfc7bb"/>`; return; }
+    const g = Math.floor(r() * 5);
+    marks += `<g transform="translate(${x} ${y}) rotate(${Math.atan2(p.ny, p.nx) * 57.3 + 90})">
+      <polygon points="0,${-s} ${s * .8},${-s * .2} ${s * .45},${s} ${-s * .45},${s} ${-s * .8},${-s * .2}" fill="url(#g${g})"/>
+      <polygon points="0,${-s} ${s * .3},${-s * .2} ${-s * .3},${-s * .2}" fill="#fff" opacity=".55"/></g>`;
+  });
+  document.getElementById("gems-track").innerHTML = phoneChrome("Your year", "#f7f4ef", "#2a2522", "'Fraunces'") + `
+  <svg viewBox="0 0 ${W} ${H}" style="flex:1">
+    <defs>${defs}<radialGradient id="velvet" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#efe8de"/><stop offset="1" stop-color="#e2d8ca"/></radialGradient></defs>
+    <path d="${stadiumPath(CX, CY, RAD + 14, LEN)}" fill="none" stroke="url(#velvet)" stroke-width="26"/>
+    ${marks}
+    ${monthLabels(CX, CY, RAD, LEN, 34, "font:italic 400 11px 'Fraunces'; fill:#7a6f66")}
+    <text x="${CX}" y="${CY - 4}" text-anchor="middle" style="font:300 50px 'Fraunces'; fill:#2a2522">2026</text>
+    <text x="${CX}" y="${CY + 22}" text-anchor="middle" style="font:italic 400 15px 'Fraunces'; fill:#7a6f66">${AVG}% polished · 41 perfect</text>
+  </svg>`;
+  const gem = (c1, c2, size, dull) => `<svg width="${size}" height="${size}" viewBox="-12 -12 24 24"><defs><linearGradient id="gg${c1.slice(1)}${size}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${dull ? "#ddd6cc" : c2}"/><stop offset=".55" stop-color="${dull ? "#bfb6aa" : c1}"/><stop offset="1" stop-color="${dull ? "#9e958a" : "#1a1414"}"/></linearGradient></defs>
+    <polygon points="0,-10 8,-2 4.5,10 -4.5,10 -8,-2" fill="url(#gg${c1.slice(1)}${size})"/><polygon points="0,-10 3,-2 -3,-2" fill="#fff" opacity="${dull ? .2 : .6}"/><polygon points="-8,-2 -3,-2 -4.5,10" fill="#000" opacity=".12"/></svg>`;
+  document.getElementById("gems-today").innerHTML = `
+    <div style="font-family:'Fraunces'">
+      ${[["Read 20 pages", 0, 1], ["Workout", 1, 1], ["Pray", 2, 0], ["Journal", 4, 0]].map(([t, g, d]) => `
+        <div class="row" style="padding:12px 14px; margin-bottom:8px; background:#fff; border-radius:16px; box-shadow:0 1px 2px rgba(0,0,0,.06)">
+          <span style="font:${d ? "italic 400" : "300"} 19px 'Fraunces'; color:${d ? "#2a2522" : "#8a7f75"}">${t}</span>${gem(gems[g][0], gems[g][1], 30, !d)}</div>`).join("")}
+      <div class="label" style="margin-top:16px">Muro · vitrina</div>
+      <div style="display:flex; gap:10px; align-items:flex-end; background:linear-gradient(#f3eee7,#e7dfd3); padding:14px 10px 0; border-radius:14px">
+        ${[[0, 1], [1, 1], [3, 1], [2, .5], [4, 0]].map(([g, st]) => `<div style="text-align:center; flex:1">${gem(gems[g][0], gems[g][1], 38, st === 0)}<div style="height:22px; background:#d6ccbd; border-radius:4px 4px 0 0; margin-top:4px; opacity:${st === .5 ? .6 : 1}"></div></div>`).join("")}
+      </div>
+      <div class="label" style="margin-top:16px">Icono</div>
+      <div style="width:76px; height:76px; border-radius:18px; background:#f7f4ef; display:grid; place-items:center; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08)">${gem("#2f6b57", "#8fd1b3", 52, false)}</div>
+    </div>`;
+})();
+
+// ---------- 3 ZEN ----------
+(function () {
+  let rakes = "";
+  for (let k = -3; k <= 3; k++) rakes += `<path d="${stadiumPath(CX, CY, RAD + 12 + k * 4.5, LEN)}" fill="none" stroke="#cfc8bb" stroke-width="1.2"/>`;
+  const f = stadium(CX, CY, RAD + 12, LEN);
+  let stones = "";
+  YEAR.forEach((v, i) => {
+    if (v < 0.35 || i % 2) return;
+    const p = f(i / 365), s = 1.5 + v * 4.2;
+    const tone = v > 0.95 ? "#6b7d4f" : ["#6f6a61", "#8d877c", "#5a554e"][Math.floor(r() * 3)];
+    const jit = (r() - .5) * 10;
+    stones += `<ellipse cx="${p.x + p.nx * jit}" cy="${p.y + p.ny * jit}" rx="${s * 1.25}" ry="${s}" fill="${tone}" transform="rotate(${r() * 180} ${p.x} ${p.y})"/>
+               <ellipse cx="${p.x + p.nx * jit - s * .35}" cy="${p.y + p.ny * jit - s * .35}" rx="${s * .4}" ry="${s * .25}" fill="#fff" opacity=".25"/>`;
+  });
+  document.getElementById("zen-track").innerHTML = phoneChrome("year", "#e7e2d8", "#2f2d29", "'Instrument Sans'") + `
+  <svg viewBox="0 0 ${W} ${H}" style="flex:1">
+    ${rakes}${stones}
+    ${monthLabels(CX, CY, RAD, LEN, 37, "font:400 12px 'Instrument Serif'; fill:#6f6a61")}
+    <text x="${CX}" y="${CY - 2}" text-anchor="middle" style="font:400 54px 'Instrument Serif'; fill:#2f2d29">2026</text>
+    <text x="${CX}" y="${CY + 24}" text-anchor="middle" style="font:400 13px 'Instrument Sans'; fill:#6f6a61">${AVG}% · 212 stones</text>
+  </svg>`;
+  const stone = (w, h, c, rot = 0) => `<svg width="${w + 6}" height="${h + 6}" viewBox="${-w / 2 - 3} ${-h / 2 - 3} ${w + 6} ${h + 6}"><defs><radialGradient id="st${c.slice(1)}${w}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".4" stop-color="${c}"/><stop offset="1" stop-color="#2f2d29"/></radialGradient></defs><ellipse rx="${w / 2}" ry="${h / 2}" fill="url(#st${c.slice(1)}${w})" transform="rotate(${rot})"/></svg>`;
+  document.getElementById("zen-today").innerHTML = `
+    <div>
+      ${[["Read 20 pages", 1], ["Workout", 1], ["Pray", 0], ["Journal", 0]].map(([t, d]) => `
+        <div class="row" style="padding:14px 4px; border-bottom:1px solid #cfc8bb">
+          <span style="font:400 21px 'Instrument Serif'; color:${d ? "#2f2d29" : "#8d877c"}">${t}</span>
+          ${d ? stone(30, 22, "#6f6a61", -12) : '<span style="width:30px; height:2px; background:#b9b2a5; display:inline-block; margin-right:4px"></span>'}</div>`).join("")}
+      <div class="label" style="margin-top:16px">Muro · cairn</div>
+      <div style="display:flex; flex-direction:column; align-items:center; gap:0; padding:10px; background:rgba(255,255,255,.3); border-radius:14px">
+        <div style="opacity:.45; transform:translateY(-6px)">${stone(40, 22, "#c46f4d")}</div>
+        ${stone(52, 26, "#6b7d4f", 4)}${stone(66, 30, "#6f6a61", -3)}${stone(80, 34, "#8d877c", 2)}${stone(96, 38, "#5a554e")}
+      </div>
+      <div class="label" style="margin-top:16px">Icono</div>
+      <div style="width:76px; height:76px; border-radius:18px; background:#e7e2d8; display:grid; place-items:center; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08)">
+        <div style="display:flex; flex-direction:column; align-items:center">${stone(22, 12, "#6b7d4f")}${stone(34, 16, "#6f6a61")}${stone(46, 20, "#5a554e")}</div></div>
+    </div>`;
+})();
+
+// ---------- 4 CERAMIC ----------
+(function () {
+  const f = stadium(CX, CY, RAD + 12, LEN);
+  const glazes = ["#c56a4a", "#9cb8a3", "#2f5d8c", "#d9a441"];
+  let tiles = "", n = 0;
+  for (let i = 0; i < 365; i += 3) {
+    const v = (YEAR[i] + YEAR[i + 1 || i] + YEAR[i + 2 || i]) / 3;
+    const p = f(i / 365), s = 8.5;
+    const ang = Math.atan2(p.ny, p.nx) * 57.3;
+    const c = v < 0.2 ? "#e6dccd" : glazes[Math.floor(v * 3.99)];
+    tiles += `<g transform="translate(${p.x} ${p.y}) rotate(${ang})"><rect x="${-s / 2}" y="${-s / 2}" width="${s}" height="${s}" rx="1.6" fill="${c}"/>
+      ${v >= 0.2 ? `<rect x="${-s / 2 + 1}" y="${-s / 2 + 1}" width="${s * .45}" height="${s * .28}" rx="1" fill="#fff" opacity=".45"/>` : ""}${v > 0.92 ? `<circle r="1.5" fill="#f8f2ea"/>` : ""}</g>`;
+    n++;
+  }
+  document.getElementById("ceramic-track").innerHTML = phoneChrome("Your wall of days", "#f8f2ea", "#3a2a22", "'DM Sans'") + `
+  <svg viewBox="0 0 ${W} ${H}" style="flex:1">
+    <path d="${stadiumPath(CX, CY, RAD + 12, LEN)}" fill="none" stroke="#efe5d6" stroke-width="13"/>
+    ${tiles}
+    ${monthLabels(CX, CY, RAD, LEN, 35, "font:600 10px 'DM Sans'; letter-spacing:.08em; fill:#8a6f60")}
+    <text x="${CX}" y="${CY}" text-anchor="middle" style="font:400 52px 'DM Serif Display'; fill:#3a2a22">2026</text>
+    <text x="${CX}" y="${CY + 24}" text-anchor="middle" style="font:400 13px 'DM Sans'; fill:#8a6f60">${AVG}% glazed</text>
+  </svg>`;
+  const tile = (c, glazed, pattern, size = 40) => `<div style="width:${size}px; height:${size}px; border-radius:7px; background:${glazed ? c : "#e6dccd"}; position:relative; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12)${glazed ? ", inset 0 2px 0 rgba(255,255,255,.35)" : ""}">
+    ${glazed ? `<i style="position:absolute; left:5px; top:4px; width:45%; height:22%; border-radius:4px; background:#fff; opacity:.4"></i>` : ""}
+    ${pattern ? `<i style="position:absolute; inset:28%; border-radius:999px; border:2px solid #f8f2ea; opacity:.9"></i>` : ""}</div>`;
+  document.getElementById("ceramic-today").innerHTML = `
+    <div style="font-family:'DM Sans'">
+      ${[["Read 20 pages", 0, 1], ["Workout", 2, 1], ["Pray", 1, 0], ["Journal", 3, 0]].map(([t, g, d]) => `
+        <div class="row" style="padding:10px 12px; margin-bottom:8px; background:#fff; border-radius:14px">
+          <span style="font:400 18px 'DM Serif Display'; color:${d ? "#3a2a22" : "#9a887c"}">${t}</span>${tile(glazes[g], d, false, 34)}</div>`).join("")}
+      <div class="label" style="margin-top:16px">Muro · panel de azulejos</div>
+      <div style="display:grid; grid-template-columns:repeat(6,1fr); gap:4px; background:#e9dfd1; padding:8px; border-radius:12px">
+        ${Array.from({length: 24}, (_, i) => tile(glazes[i % 4], i < 17, i % 5 === 0, 36)).join("")}
+      </div>
+      <div class="label" style="margin-top:16px">Icono</div>
+      <div style="width:76px; height:76px; border-radius:18px; background:#2f5d8c; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:10px">
+        ${["#f8f2ea", "#d9a441", "#d9a441", "#f8f2ea"].map(c => `<i style="background:${c}; border-radius:5px; display:block"></i>`).join("")}</div>
+    </div>`;
+})();
+
+// ---------- 5 SWISS ----------
+(function () {
+  let lanes = "";
+  for (let k = 0; k < 5; k++) lanes += `<path d="${stadiumPath(CX, CY, RAD - 10 + k * 9, LEN)}" fill="none" stroke="${k === 0 || k === 4 ? "#111" : "#d9d9d9"}" stroke-width="${k === 0 || k === 4 ? 1.4 : 1}"/>`;
+  const f = stadium(CX, CY, RAD - 10, LEN);
+  let ticks = "";
+  YEAR.forEach((v, i) => {
+    const p = f(i / 365);
+    const len = v * 36;
+    if (len < 1) return;
+    ticks += `<line x1="${p.x}" y1="${p.y}" x2="${p.x + p.nx * len}" y2="${p.y + p.ny * len}" stroke="${v > .95 ? "#e30613" : "#111"}" stroke-width="${v > .95 ? 1.4 : .8}"/>`;
+  });
+  const start = stadium(CX, CY, RAD - 10, LEN)(0);
+  document.getElementById("swiss-track").innerHTML = phoneChrome("YEAR", "#fff", "#111", "'Inter Tight'") + `
+  <svg viewBox="0 0 ${W} ${H}" style="flex:1">
+    ${lanes}${ticks}
+    <line x1="${start.x}" y1="${start.y - 2}" x2="${start.x}" y2="${start.y - 40}" stroke="#e30613" stroke-width="2"/>
+    ${monthLabels(CX, CY, RAD, LEN, 31, "font:700 9px 'Inter Tight'; letter-spacing:.08em; fill:#111")}
+    <text x="${CX - 46}" y="${CY - 10}" style="font:900 42px 'Inter Tight'; letter-spacing:-2px; fill:#111">2026</text>
+    <text x="${CX - 45}" y="${CY + 14}" style="font:400 12px 'Space Mono'; fill:#111">AVG ${AVG}% · 41 ×</text>
+    <rect x="${CX - 45}" y="${CY + 22}" width="${AVG * .9}" height="4" fill="#e30613"/>
+  </svg>`;
+  document.getElementById("swiss-today").innerHTML = `
+    <div style="font-family:'Inter Tight'">
+      ${[["01", "Read 20 pages", 1], ["02", "Workout", 1], ["03", "Pray", 0], ["04", "Journal", 0]].map(([n, t, d]) => `
+        <div class="row" style="padding:12px 0; border-top:1.5px solid #111">
+          <span style="font:400 12px 'Space Mono'; width:28px">${n}</span>
+          <span style="flex:1; font:${d ? 700 : 400} 18px 'Inter Tight'; letter-spacing:-.02em">${t}</span>
+          <span style="width:64px; height:10px; background:${d ? "#e30613" : "#eee"}"></span></div>`).join("")}
+      <div class="label" style="margin-top:16px">Muro · panel de salidas</div>
+      <div style="background:#111; color:#f5f5f5; padding:10px; border-radius:6px; font:700 12px 'Space Mono'">
+        ${[["HALF MARATHON", "ARRIVED", "#9a9a9a"], ["24 BOOKS", "ARRIVED", "#9a9a9a"], ["MARATHON", "ON TRACK", "#e30613"], ["HEBREW", "NEXT", "#f5f5f5"]].map(([m, s, c]) =>
+          `<div class="row" style="padding:5px 0; border-bottom:1px solid #2a2a2a"><span>${m.split("").map(ch => `<b style="display:inline-block; background:#222; margin-right:1px; padding:1px 2px; min-width:9px; text-align:center">${ch === " " ? "&nbsp;" : ch}</b>`).join("")}</span><span style="color:${c}">${s}</span></div>`).join("")}
+      </div>
+      <div class="label" style="margin-top:16px">Icono</div>
+      <div style="width:76px; height:76px; border-radius:18px; background:#fff; display:grid; place-items:center; box-shadow: inset 0 0 0 1px #ddd">
+        <svg width="56" height="56" viewBox="0 0 56 56"><rect x="8" y="4" width="40" height="48" rx="20" fill="none" stroke="#111" stroke-width="5"/><rect x="16" y="12" width="24" height="32" rx="12" fill="none" stroke="#e30613" stroke-width="5"/></svg></div>
+    </div>`;
+})();
+</script>
+</body>
+</html>
