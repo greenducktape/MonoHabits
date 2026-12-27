@@ -168,6 +168,8 @@ struct LoginView: View {
         }
         .focused($focus, equals: field)
         .font(.display(18))
+        .foregroundStyle(Brand.ink)
+        .tint(Brand.ink)
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {
             Rectangle()

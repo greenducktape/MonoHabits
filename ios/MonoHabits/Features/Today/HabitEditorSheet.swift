@@ -35,6 +35,8 @@ struct HabitEditorSheet: View {
 
             TextField("", text: $title, prompt: Text("Drink water…").foregroundStyle(Brand.ink.opacity(0.3)), axis: .vertical)
                 .font(.serif(32))
+                .foregroundStyle(Brand.ink)
+                .tint(Brand.ink)
                 .lineLimit(1...3)
                 .focused($focused)
                 .submitLabel(.done)

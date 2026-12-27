@@ -3,7 +3,12 @@ import SwiftUI
 struct HabitRow: View {
     let habit: Habit
     var showSchedule = false
+    /// Long-press opens the app's own options sheet (not the system context menu).
+    var onLongPress: (() -> Void)? = nil
     let onTap: () -> Void
+
+    @State private var pressed = false
+    @State private var holdTick = 0
 
     private var fill: Color {
         if habit.isCompleted { return Brand.habitColor(habit.id) }
@@ -18,8 +23,7 @@ struct HabitRow: View {
     }
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
+        HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(habit.title)
                         .font(.serif(22))
@@ -41,9 +45,20 @@ struct HabitRow: View {
             .padding(.vertical, 14)
             .frame(minHeight: 68)
             .contentShape(Rectangle())
-        }
-        .buttonStyle(HabitPressStyle(fill: fill))
-        .sensoryFeedback(trigger: habit.status) { _, new in
+            .modifier(HabitPressLook(fill: fill, pressed: pressed))
+            .onTapGesture(perform: onTap)
+            .onLongPressGesture(minimumDuration: 0.4, pressing: { p in
+                withAnimation(.spring(duration: 0.15)) { pressed = p }
+            }, perform: {
+                guard let onLongPress else { return }
+                holdTick += 1
+                onLongPress()
+            })
+            .sensoryFeedback(.impact(weight: .heavy), trigger: holdTick)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Options") { onLongPress?() }
+            .sensoryFeedback(trigger: habit.status) { _, new in
             new == .completed ? .impact(weight: .medium) : .impact(weight: .light)
         }
         .accessibilityLabel(habit.title)
@@ -71,11 +86,13 @@ struct HabitRow: View {
     }
 }
 
-struct HabitPressStyle: ButtonStyle {
+/// Hard-shadow card that sinks while pressed.
+struct HabitPressLook: ViewModifier {
     let fill: Color
-    func makeBody(configuration: Configuration) -> some View {
-        let p = configuration.isPressed
-        configuration.label
+    let pressed: Bool
+    func body(content: Content) -> some View {
+        let p = pressed
+        content
             .background(fill.animation(.easeOut(duration: 0.2)))
             .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
             .offset(x: p ? 2 : 0, y: p ? 2 : 0)

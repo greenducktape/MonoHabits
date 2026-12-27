@@ -316,6 +316,7 @@ struct SettingsView: View {
                     Eyebrow(text: "Server (developer)")
                     TextField(APIClient.defaultBaseURL.absoluteString, text: $serverURL)
                         .font(.system(size: 14, design: .monospaced))
+                        .foregroundStyle(Brand.ink)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)

@@ -7,11 +7,13 @@ struct TodayView: View {
         case new
         case edit(Habit)
         case stats(Habit)
+        case actions(Habit)
         var id: String {
             switch self {
             case .new: "new"
             case .edit(let h): "edit-\(h.id)"
             case .stats(let h): "stats-\(h.id)"
+            case .actions(let h): "actions-\(h.id)"
             }
         }
     }
@@ -100,7 +102,7 @@ struct TodayView: View {
                 }
 
                 if !model.habits.isEmpty {
-                    Text("Tap: done · Swipe →: skip\nSwipe ←: edit · Hold: more")
+                    Text("Tap: done · Hold: skip, edit, stats")
                         .font(.display(8))
                         .textCase(.uppercase)
                         .tracking(1.2)
@@ -134,6 +136,14 @@ struct TodayView: View {
                 HabitEditorSheet(habit: model.habits.first { $0.id == h.id } ?? h, dateLabel: dateLabel)
             case .stats(let h):
                 HabitDetailSheet(habit: h)
+            case .actions(let h):
+                let current = model.habits.first { $0.id == h.id } ?? h
+                HabitActionsSheet(habit: current, dateLabel: dateLabel,
+                                  onStats: { sheet = .stats(current) },
+                                  onToggle: { toggle(current) },
+                                  onSkip: { model.skip(current) },
+                                  onEdit: { sheet = .edit(current) },
+                                  onArchive: { model.archive(current) })
             }
         }
         .sheet(isPresented: $showCalendar) { calendarSheet }
@@ -159,35 +169,10 @@ struct TodayView: View {
     private var inactive: [Habit] { model.habits.filter(\.isInactive) }
 
     private func habitRow(_ habit: Habit) -> some View {
-        HabitRow(habit: habit, showSchedule: true) { toggle(habit) }
+        HabitRow(habit: habit, showSchedule: true, onLongPress: { sheet = .actions(habit) }) { toggle(habit) }
             .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 9, trailing: 20))
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button { model.archive(habit) } label: { Label("Archive", systemImage: "archivebox") }
-                    .tint(Brand.red)
-                Button { sheet = .edit(habit) } label: { Label("Edit", systemImage: "pencil") }
-                    .tint(Brand.blue)
-            }
-            .swipeActions(edge: .leading) {
-                Button { model.skip(habit) } label: {
-                    Label(habit.isSkipped ? "Unskip" : "Skip", systemImage: habit.isSkipped ? "arrow.uturn.backward" : "forward.end")
-                }
-                .tint(.gray)
-            }
-            .contextMenu {
-                Button { sheet = .stats(habit) } label: { Label("Stats & history", systemImage: "chart.bar.xaxis") }
-                Button { toggle(habit) } label: {
-                    Label(habit.isCompleted ? "Mark not done" : "Mark done", systemImage: "checkmark.square")
-                }
-                Button { model.skip(habit) } label: {
-                    Label(habit.isSkipped ? "Unskip" : "Skip \(dateLabel)", systemImage: "forward.end")
-                }
-                Button { sheet = .edit(habit) } label: { Label("Edit name & days", systemImage: "pencil") }
-                Divider()
-                Button(role: .destructive) { model.archive(habit) } label: {
-                    Label("Archive", systemImage: "archivebox")
-                }
-            }
     }
+
 
     private var dateLabel: String {
         model.isViewingToday ? "today" : Day.format(model.selectedDate, "MMM d")
