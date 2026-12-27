@@ -28,7 +28,7 @@ struct TodayHabitsView: View {
 
     var body: some View {
         if !entry.signedIn {
-            message("Open MonoHabit to log in")
+            message("Open \(AppInfo.name) to log in")
         } else if habits.isEmpty {
             message("No habits yet")
         } else {
@@ -102,7 +102,7 @@ struct TodayHabitsView: View {
 
     private func message(_ text: String) -> some View {
         VStack(spacing: 6) {
-            Text("MonoHabit").font(.display(13)).textCase(.uppercase)
+            Text(AppInfo.name).font(.display(13)).textCase(.uppercase)
             Text(text).font(.serif(15)).multilineTextAlignment(.center).foregroundStyle(Brand.ink.opacity(0.6))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

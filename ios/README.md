@@ -49,6 +49,18 @@ iOS-only extras over the web app:
 - **Siri & Shortcuts**: "Mark Workout done in MonoHabit" — also usable from the Action button.
 - Haptics, true-black dark mode, German CSV headers/dates on import.
 
+## Renaming the app
+
+The name under the icon, in the widget and inside the app comes from one build setting:
+`APP_DISPLAY_NAME` (project level, Debug + Release) in `MonoHabits.xcodeproj`. The App Store
+name is set separately in App Store Connect. The bundle ID stays `com.daniellizardo.monohabits`.
+
+## Shipping a build
+
+`ios/AppStore/upload.sh` bumps the build number, archives, signs and uploads to App Store Connect
+(TestFlight). Listing texts and screenshot plan: `ios/AppStore/metadata.md`. App Review demo
+credentials live in `ios/AppStore/.review-account` (local only, git-ignored).
+
 ## Layout
 
 ```

@@ -304,7 +304,7 @@ struct SettingsView: View {
             .textCase(.uppercase)
             .tracking(1.5)
             .foregroundStyle(Brand.ink.opacity(0.6))
-            Text("MonoHabit \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · iOS")
+            Text("\(AppInfo.name) \(AppInfo.version) · iOS")
                 .font(.display(10))
                 .textCase(.uppercase)
                 .tracking(1.5)

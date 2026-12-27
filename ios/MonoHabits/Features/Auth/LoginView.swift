@@ -43,7 +43,7 @@ struct LoginView: View {
 
     private var formCard: some View {
         VStack(spacing: 0) {
-            Text("MonoHabit")
+            Text(AppInfo.name)
                 .font(.display(40))
                 .textCase(.uppercase)
                 .tracking(-1)
@@ -144,7 +144,7 @@ struct LoginView: View {
                     model.show("Copied")
                 } label: { Text("Copy") }
                 .buttonStyle(.brutal(Brand.card, Brand.ink))
-                ShareLink(item: "MonoHabit recovery code: \(code)") {
+                ShareLink(item: "\(AppInfo.name) recovery code: \(code)") {
                     Text("Share").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.brutal(Brand.card, Brand.ink))

@@ -173,7 +173,7 @@ struct YearReviewCard: View {
             // The whole year at a glance
             yearStrip
 
-            Text("MonoHabit")
+            Text(AppInfo.name)
                 .font(.display(10))
                 .textCase(.uppercase)
                 .tracking(2)

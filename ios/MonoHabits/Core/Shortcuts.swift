@@ -33,7 +33,7 @@ struct HabitQuery: EntityQuery, EntityStringQuery {
 
 struct CompleteHabitIntent: AppIntent {
     static var title: LocalizedStringResource = "Complete habit"
-    static var description = IntentDescription("Marks a MonoHabit habit as done for today.")
+    static var description = IntentDescription("Marks a habit as done for today.")
 
     @Parameter(title: "Habit") var habit: HabitEntity
 
