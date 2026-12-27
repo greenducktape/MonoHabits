@@ -1,6 +1,6 @@
 # App Store listing (draft)
 
-`{{APP_NAME}}` = the store name you pick ("MonoHabit" is taken). Character limits are Apple's.
+`Otro` = the store name you pick ("MonoHabit" is taken). Character limits are Apple's.
 
 ## Fixed fields
 
@@ -28,7 +28,7 @@
 ## App Review notes
 
 > Sign in with the demo account below; it contains sample habits and a year of history.
-> Habits can be ticked on Today, in the home-screen widget, or via Siri ("Mark Workout done in {{APP_NAME}}").
+> Habits can be ticked on Today, in the home-screen widget, or via Siri ("Mark Workout done in Otro").
 > Account deletion: Settings → Danger zone → Delete account.
 >
 > Demo account: {{REVIEW_EMAIL}} / {{REVIEW_PASSWORD}}
@@ -37,7 +37,7 @@
 
 ## English (primary)
 
-**Name (30):** `{{APP_NAME}}`
+**Name (30):** `Otro`
 
 **Subtitle (30):** `Habit tracker, brutally simple` (30)
 
