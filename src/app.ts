@@ -85,6 +85,27 @@ const WEEKLY_HABITS_PER_MONTH_SQL = `SELECT DISTINCT SUBSTR(c.date, 1, 7) as mon
   FROM completions c JOIN habits h ON c.habit_id = h.id
   WHERE c.user_id = $1 AND h.frequency LIKE 'weekly:%'`;
 
+// Password-reset email via Resend (https://resend.com). Needs RESEND_API_KEY and
+// MAIL_FROM (e.g. "Otro <no-reply@lizardo.co>") in the server environment.
+const sendResetEmail = async (to: string, code: string) => {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: process.env.MAIL_FROM || 'Otro <onboarding@resend.dev>',
+      to,
+      subject: `${code} is your Otro reset code`,
+      text: `Your code to reset your Otro password is ${code}.\n\nIt expires in 30 minutes. If you didn't ask for it, ignore this email.`,
+      html: `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:420px;margin:0 auto;padding:32px 20px;color:#0e0e0e">
+        <div style="font-weight:900;letter-spacing:.04em;text-transform:uppercase;font-size:13px">Otro</div>
+        <p style="font-size:15px;line-height:1.5">Your code to reset your password:</p>
+        <div style="font:700 36px/1 Menlo,monospace;letter-spacing:6px;padding:18px 0;border-top:1px solid #0e0e0e;border-bottom:1px solid #0e0e0e">${code}</div>
+        <p style="font-size:13px;color:#6b6b66;line-height:1.5">It expires in 30 minutes. If you didn't ask for it, you can ignore this email.</p></div>`,
+    }),
+  });
+  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+};
+
 const VALID_MILESTONE_STATUSES = new Set(['locked', 'active', 'completed']);
 
 export const createApp = async () => {
@@ -163,13 +184,58 @@ export const createApp = async () => {
     }
   });
 
+  // Which recovery options this server offers (the app adapts its UI).
+  app.get('/api/auth/config', (req, res) => {
+    res.json({ emailReset: Boolean(process.env.RESEND_API_KEY) });
+  });
+
+  // Step 1 of email reset: send a 6-digit code (valid 30 min). Always answers
+  // success so the endpoint can't be used to find out which emails exist.
+  app.post('/api/auth/forgot', authRateLimit, async (req, res) => {
+    if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Email reset is not available' });
+    const email = typeof req.body?.email === 'string' ? req.body.email.toLowerCase().trim() : '';
+    if (!email.includes('@')) return res.status(400).json({ error: 'Enter a valid email' });
+    try {
+      const result = await db.query('SELECT id FROM users WHERE email = $1', [email]);
+      if (result.rows[0]) {
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        const expires = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        await db.query('UPDATE users SET reset_code_hash = $1, reset_code_expires = $2 WHERE id = $3',
+          [await bcrypt.hash(code, 10), expires, result.rows[0].id]);
+        await sendResetEmail(email, code);
+      }
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Forgot password error:', err);
+      res.status(500).json({ error: 'Could not send the email' });
+    }
+  });
+
+  // Step 2: set a new password with either the emailed code or the legacy recovery code.
   app.post('/api/auth/reset-password', authRateLimit, async (req, res) => {
-    const { email, recoveryCode, newPassword } = req.body;
-    if (!email || !recoveryCode || !newPassword) {
-      return res.status(400).json({ error: 'Email, recovery code, and new password are required' });
+    const { email, recoveryCode, code, newPassword } = req.body;
+    if (!email || !(recoveryCode || code) || !newPassword) {
+      return res.status(400).json({ error: 'Email, code and new password are required' });
     }
     if (typeof newPassword !== 'string' || newPassword.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+
+    if (code) {
+      try {
+        const normalizedEmail = String(email).toLowerCase().trim();
+        const r = await db.query('SELECT id, reset_code_hash, reset_code_expires FROM users WHERE email = $1', [normalizedEmail]);
+        const u = r.rows[0];
+        const valid = u && u.reset_code_hash && u.reset_code_expires && Date.now() < new Date(u.reset_code_expires).getTime()
+          && await bcrypt.compare(String(code).trim(), u.reset_code_hash);
+        if (!valid) return res.status(400).json({ error: 'Invalid or expired code' });
+        await db.query('UPDATE users SET password = $1, reset_code_hash = NULL, reset_code_expires = NULL WHERE id = $2',
+          [await bcrypt.hash(newPassword, 10), u.id]);
+        return res.json({ success: true });
+      } catch (err) {
+        console.error('Reset (email code) error:', err);
+        return res.status(500).json({ error: 'Password reset failed' });
+      }
     }
 
     try {
@@ -211,6 +277,13 @@ export const createApp = async () => {
     res.json(result.rows[0]);
   });
 
+  // Display name shown to friends.
+  app.put('/api/auth/profile', requireAuth, async (req: any, res) => {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 40) : '';
+    await db.query('UPDATE users SET name = $1 WHERE id = $2', [name || null, req.user.id]);
+    res.json({ success: true, name });
+  });
+
   // Permanently delete the account and all its data (App Store guideline 5.1.1(v)).
   // Requires the password so a stolen/forgotten-open session can't wipe an account.
   app.delete('/api/auth/account', requireAuth, authRateLimit, async (req: any, res) => {
@@ -225,6 +298,8 @@ export const createApp = async () => {
         return res.status(401).json({ error: 'Wrong password' });
       }
       // Children first (foreign keys).
+      await db.query('DELETE FROM friendships WHERE user_id = $1 OR friend_id = $1', [user.id]);
+      await db.query('DELETE FROM invites WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM milestone_edges WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM milestones WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM completions WHERE user_id = $1', [user.id]);
@@ -249,23 +324,22 @@ export const createApp = async () => {
     res.json({ status: 'ok' });
   });
 
-  app.get('/api/habits', requireAuth, async (req: any, res) => {
-    try {
+  // Active habits of a user with their status on a given date.
+  const habitsForDate = async (userId: number, rawDate: string | undefined, includeInactive: boolean) => {
       const today = todayStr();
       // Clients send their *local* date. Allow up to one day ahead of UTC so
       // users east of UTC (e.g. Europe just after midnight) get their real "today".
       const tomorrowUtc = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-      const rawDate = req.query.date as string | undefined;
       const targetDate = (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && rawDate <= tomorrowUtc)
         ? rawDate
         : today;
 
       // Run all 4 queries in parallel
       const [habitsResult, maxDateResult, lastCompletionResult, completionsResult] = await Promise.all([
-        db.query('SELECT * FROM habits WHERE archived = 0 AND user_id = $1 ORDER BY sort_order ASC, created_at DESC', [req.user.id]),
-        db.query('SELECT MAX(date) as max_date FROM completions WHERE user_id = $1', [req.user.id]),
-        db.query('SELECT habit_id, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id', [req.user.id]),
-        db.query('SELECT habit_id, status FROM completions WHERE date = $1 AND user_id = $2', [targetDate, req.user.id]),
+        db.query('SELECT * FROM habits WHERE archived = 0 AND user_id = $1 ORDER BY sort_order ASC, created_at DESC', [userId]),
+        db.query('SELECT MAX(date) as max_date FROM completions WHERE user_id = $1', [userId]),
+        db.query('SELECT habit_id, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id', [userId]),
+        db.query('SELECT habit_id, status FROM completions WHERE date = $1 AND user_id = $2', [targetDate, userId]),
       ]);
 
       const maxDateStr = maxDateResult.rows[0]?.max_date;
@@ -282,7 +356,6 @@ export const createApp = async () => {
       // Habits untouched for 30+ days (relative to the latest activity) are
       // "inactive". By default they're hidden; ?include_inactive=1 returns them
       // flagged so clients can offer them instead of losing them silently.
-      const includeInactive = req.query.include_inactive === '1';
       const isActive = (h: any) => {
         if (!thresholdDateStr) return true;
         const lastDate = lastCompletionMap.get(h.id);
@@ -298,7 +371,12 @@ export const createApp = async () => {
           ...(includeInactive ? { inactive: !isActive(h) } : {}),
         }));
 
-      res.json(habits);
+      return habits;
+  };
+
+  app.get('/api/habits', requireAuth, async (req: any, res) => {
+    try {
+      res.json(await habitsForDate(req.user.id, req.query.date as string | undefined, req.query.include_inactive === '1'));
     } catch (err) {
       console.error('GET /api/habits error:', err);
       res.status(500).json({ error: 'Failed to fetch habits' });
@@ -462,7 +540,8 @@ export const createApp = async () => {
     res.json({ completed: true, status: 'completed' });
   });
 
-  app.get('/api/stats', requireAuth, async (req: any, res) => {
+  // Stats for any user (own Trends screen and friends' views).
+  const buildStats = async (userId: number) => {
     // Run all independent queries in parallel
     const [heatmapResult, habitsResult, lastCompletionResult, aggregatesResult, habitsPerMonthResult, weeklyResult] = await Promise.all([
       // Per-day completed count (heatmap data)
@@ -471,17 +550,17 @@ export const createApp = async () => {
            CAST(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS INTEGER) as count,
            CAST(COUNT(*) AS INTEGER) as total
          FROM completions WHERE user_id = $1 GROUP BY date`,
-        [req.user.id]
+        [userId]
       ),
       // Non-archived habits (for current-month fallback denominator)
       db.query(
         'SELECT id, created_at FROM habits WHERE user_id = $1 AND archived = 0',
-        [req.user.id]
+        [userId]
       ),
       // Last completion date per habit (for active habit detection)
       db.query(
         'SELECT habit_id, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id',
-        [req.user.id]
+        [userId]
       ),
       // Aggregate stats in one query instead of three
       db.query(
@@ -490,7 +569,7 @@ export const createApp = async () => {
            CAST(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS INTEGER) as total_completed,
            CAST(COUNT(*) AS INTEGER) as total_records
          FROM completions WHERE user_id = $1`,
-        [req.user.id]
+        [userId]
       ),
       // Distinct habits tracked per calendar month — used as the denominator.
       // This is the ground truth: if 7 habits appeared in March, the denominator
@@ -498,9 +577,9 @@ export const createApp = async () => {
       db.query(
         `SELECT SUBSTR(date, 1, 7) as month, COUNT(DISTINCT habit_id) as count
          FROM completions WHERE user_id = $1 GROUP BY SUBSTR(date, 1, 7)`,
-        [req.user.id]
+        [userId]
       ),
-      db.query(WEEKLY_HABITS_PER_MONTH_SQL, [req.user.id]),
+      db.query(WEEKLY_HABITS_PER_MONTH_SQL, [userId]),
     ]);
 
     const agg = aggregatesResult.rows[0] || {};
@@ -583,13 +662,22 @@ export const createApp = async () => {
       checkDateStr = checkDate.toISOString().split('T')[0];
     }
 
-    res.json({
+    return {
       heatmap: heatmapWithTotal,
       totalHabits: activeHabitsCount,
       activeHabitsPerMonth: [],
       completionRate,
       currentStreak
-    });
+    };
+  };
+
+  app.get('/api/stats', requireAuth, async (req: any, res) => {
+    try {
+      res.json(await buildStats(req.user.id));
+    } catch (err) {
+      console.error('GET /api/stats error:', err);
+      res.status(500).json({ error: 'Failed to load stats' });
+    }
   });
 
   app.post('/api/reset', requireAuth, async (req: any, res) => {
@@ -836,6 +924,108 @@ export const createApp = async () => {
       console.error('GET /api/completions/:date error:', err);
       res.status(500).json({ error: 'Failed to fetch completions' });
     }
+  });
+
+  // --- Friends ---
+  // Invite link: one stable token per user. Whoever accepts it becomes a mutual
+  // friend: both can see each other's day, trends and stats (read-only).
+  const displayName = (u: any) => u?.name || String(u?.email || 'Friend').split('@')[0];
+
+  const areFriends = async (a: number, b: number) =>
+    (await db.query('SELECT 1 FROM friendships WHERE user_id = $1 AND friend_id = $2', [a, b])).rows.length > 0;
+
+  app.post('/api/friends/invite', requireAuth, async (req: any, res) => {
+    try {
+      let r = await db.query('SELECT token FROM invites WHERE user_id = $1', [req.user.id]);
+      let token = r.rows[0]?.token;
+      if (!token) {
+        token = randomBytes(9).toString('base64url');
+        await db.query('INSERT INTO invites (token, user_id) VALUES ($1, $2)', [token, req.user.id]);
+      }
+      const host = req.headers['x-forwarded-host'] || req.headers.host || 'mono-habits.vercel.app';
+      res.json({ token, url: `https://${host}/f/${token}` });
+    } catch (err) {
+      console.error('Invite error:', err);
+      res.status(500).json({ error: 'Could not create invite' });
+    }
+  });
+
+  // Public: who sent this invite (for the landing page / confirm sheet).
+  app.get('/api/friends/invite/:token', async (req, res) => {
+    const r = await db.query('SELECT u.name, u.email FROM invites i JOIN users u ON u.id = i.user_id WHERE i.token = $1', [req.params.token]);
+    if (!r.rows[0]) return res.status(404).json({ error: 'Invite not found' });
+    res.json({ name: displayName(r.rows[0]) });
+  });
+
+  app.post('/api/friends/accept', requireAuth, async (req: any, res) => {
+    const token = typeof req.body?.token === 'string' ? req.body.token : '';
+    try {
+      const r = await db.query('SELECT user_id FROM invites WHERE token = $1', [token]);
+      const inviter = r.rows[0]?.user_id;
+      if (!inviter) return res.status(404).json({ error: 'Invite not found' });
+      if (Number(inviter) === Number(req.user.id)) return res.status(400).json({ error: "That's your own invite link" });
+      for (const [a, b] of [[req.user.id, inviter], [inviter, req.user.id]]) {
+        if (!(await areFriends(a, b))) await db.query('INSERT INTO friendships (user_id, friend_id) VALUES ($1, $2)', [a, b]);
+      }
+      const u = await db.query('SELECT name, email FROM users WHERE id = $1', [inviter]);
+      res.json({ success: true, friend: { id: Number(inviter), name: displayName(u.rows[0]) } });
+    } catch (err) {
+      console.error('Accept invite error:', err);
+      res.status(500).json({ error: 'Could not accept invite' });
+    }
+  });
+
+  // Friends with a compact summary for the list.
+  app.get('/api/friends', requireAuth, async (req: any, res) => {
+    try {
+      const date = (req.query.date as string) || todayStr();
+      const r = await db.query(
+        'SELECT u.id, u.name, u.email FROM friendships f JOIN users u ON u.id = f.friend_id WHERE f.user_id = $1 ORDER BY u.name, u.email',
+        [req.user.id]);
+      const friends = await Promise.all(r.rows.map(async (u: any) => {
+        const [stats, habits] = await Promise.all([buildStats(u.id), habitsForDate(u.id, date, false)]);
+        const due = habits.filter((h: any) => isDueOn(h.frequency, date) && h.status !== 'skipped');
+        const last7 = Array.from({ length: 7 }, (_, k) => {
+          const d = new Date(new Date(`${date}T00:00:00Z`).getTime() - (6 - k) * 86400000).toISOString().slice(0, 10);
+          const day = stats.heatmap.find((x: any) => String(x.date) === d);
+          return day ? Math.min(1, day.count / Math.max(day.total, 1)) : 0;
+        });
+        return {
+          id: Number(u.id), name: displayName(u),
+          today: { done: due.filter((h: any) => h.status === 'completed').length, total: due.length },
+          currentStreak: stats.currentStreak, completionRate: stats.completionRate, last7,
+        };
+      }));
+      res.json(friends);
+    } catch (err) {
+      console.error('GET /api/friends error:', err);
+      res.status(500).json({ error: 'Failed to load friends' });
+    }
+  });
+
+  // A friend's full picture: today's habits + heatmap (read-only).
+  app.get('/api/friends/:id', requireAuth, async (req: any, res) => {
+    const friendId = Number(req.params.id);
+    if (!(await areFriends(req.user.id, friendId))) return res.status(404).json({ error: 'Not a friend' });
+    try {
+      const date = (req.query.date as string) || todayStr();
+      const [u, stats, habits] = await Promise.all([
+        db.query('SELECT name, email FROM users WHERE id = $1', [friendId]),
+        buildStats(friendId), habitsForDate(friendId, date, false)]);
+      res.json({
+        id: friendId, name: displayName(u.rows[0]), stats,
+        habits: habits.map((h: any) => ({ id: h.id, title: h.title, frequency: h.frequency, status: h.status })),
+      });
+    } catch (err) {
+      console.error('GET /api/friends/:id error:', err);
+      res.status(500).json({ error: 'Failed to load friend' });
+    }
+  });
+
+  app.delete('/api/friends/:id', requireAuth, async (req: any, res) => {
+    const friendId = Number(req.params.id);
+    await db.query('DELETE FROM friendships WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1)', [req.user.id, friendId]);
+    res.json({ success: true });
   });
 
   // --- Milestones API ---

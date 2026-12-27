@@ -77,6 +77,18 @@ class SQLiteAdapter {
       CREATE INDEX IF NOT EXISTS idx_completions_habit_id ON completions(habit_id);
       CREATE INDEX IF NOT EXISTS idx_milestones_user_id ON milestones(user_id);
       CREATE INDEX IF NOT EXISTS idx_milestone_edges_user_id ON milestone_edges(user_id);
+
+      CREATE TABLE IF NOT EXISTS friendships (
+        user_id INTEGER NOT NULL,
+        friend_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, friend_id)
+      );
+      CREATE TABLE IF NOT EXISTS invites (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL UNIQUE,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
     `);
 
     // Migrations — run each in its own try/catch since SQLite throws on duplicate columns
@@ -89,6 +101,8 @@ class SQLiteAdapter {
       `ALTER TABLE users ADD COLUMN recovery_code_created_at TEXT`,
       `ALTER TABLE habits ADD COLUMN archived_at TEXT`,
       `ALTER TABLE habits ADD COLUMN sort_order INTEGER DEFAULT 0`,
+      `ALTER TABLE users ADD COLUMN reset_code_hash TEXT`,
+      `ALTER TABLE users ADD COLUMN reset_code_expires TEXT`,
     ];
     for (const sql of migrations) { try { this.db.exec(sql); } catch (e) {} }
     try {
@@ -216,6 +230,19 @@ class PostgresAdapter {
       await this.pool.query(`CREATE INDEX IF NOT EXISTS idx_completions_habit_id ON completions(habit_id);`);
       await this.pool.query(`CREATE INDEX IF NOT EXISTS idx_milestones_user_id ON milestones(user_id);`);
       await this.pool.query(`CREATE INDEX IF NOT EXISTS idx_milestone_edges_user_id ON milestone_edges(user_id);`);
+      await this.pool.query(`
+        CREATE TABLE IF NOT EXISTS friendships (
+          user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          friend_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (user_id, friend_id)
+        );
+        CREATE TABLE IF NOT EXISTS invites (
+          token TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
 
       // All migrations in a single round trip using a DO block
       await this.pool.query(`
@@ -228,6 +255,8 @@ class PostgresAdapter {
           BEGIN ALTER TABLE users ADD COLUMN recovery_code_created_at TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE habits ADD COLUMN archived_at TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE habits ADD COLUMN sort_order INTEGER DEFAULT 0; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE users ADD COLUMN reset_code_hash TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE users ADD COLUMN reset_code_expires TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
         END $$;
         UPDATE habits SET archived_at = (SELECT MAX(date) FROM completions WHERE habit_id = habits.id) WHERE archived = 1 AND archived_at IS NULL;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);
