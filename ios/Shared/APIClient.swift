@@ -128,6 +128,46 @@ final class APIClient {
         SecureStore.clearAll()
     }
 
+    // MARK: - Recovery & profile
+
+    func authConfig() async -> AuthConfig {
+        (try? await call("GET", "api/auth/config")) ?? AuthConfig(emailReset: false)
+    }
+
+    func sendResetCode(email: String) async throws {
+        try await fire("POST", "api/auth/forgot", body: ["email": email])
+    }
+
+    func resetPassword(email: String, emailCode: String, newPassword: String) async throws {
+        try await fire("POST", "api/auth/reset-password", body: ["email": email, "code": emailCode, "newPassword": newPassword])
+    }
+
+    func me() async throws -> Me { try await call("GET", "api/auth/me") }
+
+    func updateName(_ name: String) async throws {
+        try await fire("PUT", "api/auth/profile", body: ["name": name])
+    }
+
+    // MARK: - Friends
+
+    func friends(on date: String) async throws -> [FriendSummary] {
+        try await call("GET", "api/friends?date=\(date)")
+    }
+
+    func friend(_ id: Int, on date: String) async throws -> FriendDetail {
+        try await call("GET", "api/friends/\(id)?date=\(date)")
+    }
+
+    func inviteLink() async throws -> InviteLink { try await call("POST", "api/friends/invite") }
+
+    func inviteInfo(_ token: String) async throws -> InviteInfo { try await call("GET", "api/friends/invite/\(token)") }
+
+    func acceptInvite(_ token: String) async throws -> AcceptedInvite {
+        try await call("POST", "api/friends/accept", body: ["token": token])
+    }
+
+    func removeFriend(_ id: Int) async throws { try await fire("DELETE", "api/friends/\(id)") }
+
     var hasSession: Bool { SecureStore.get(.token) != nil }
 
     private func store(_ res: AuthResponse, email: String, password: String) {

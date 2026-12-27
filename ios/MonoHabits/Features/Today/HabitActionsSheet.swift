@@ -19,7 +19,7 @@ struct HabitActionsSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Eyebrow(text: habit.isCompleted ? "Done \(dateLabel)" : habit.isSkipped ? "Skipped \(dateLabel)" : "Open \(dateLabel)")
                 Text(habit.title)
-                    .font(.serif(30))
+                    .font(.display(30)).tracking(-1.2)
                     .foregroundStyle(Brand.ink)
                     .lineLimit(2)
                 if let label = Schedule.label(habit.frequency) {
@@ -67,7 +67,7 @@ struct HabitActionsSheet: View {
         Button(action: perform) {
             HStack(spacing: 10) {
                 Image(systemName: icon).font(.system(size: 15, weight: .bold)).frame(width: 20)
-                Text(title).font(.display(12)).textCase(.uppercase).tracking(1.4)
+                Text(title).font(.sans(14, weight: .heavy)).textCase(.uppercase).tracking(0.4)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(text)
@@ -85,9 +85,8 @@ private struct ActionPressStyle: ButtonStyle {
         let p = configuration.isPressed
         configuration.label
             .background(fill)
-            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
-            .offset(x: p ? 3 : 0, y: p ? 3 : 0)
-            .background(Brand.ink.offset(x: 3, y: 3))
-            .animation(.spring(duration: 0.12), value: p)
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+            .opacity(p ? 0.6 : 1)
+            .animation(.easeOut(duration: 0.1), value: p)
     }
 }

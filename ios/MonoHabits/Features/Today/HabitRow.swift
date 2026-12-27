@@ -1,7 +1,10 @@
 import SwiftUI
 
+/// Stadion habit row: lane number, name, and a lane bar that fills with the
+/// accent colour (left → right) when the habit is done.
 struct HabitRow: View {
     let habit: Habit
+    var lane: Int = 0
     var showSchedule = false
     /// Long-press opens the app's own options sheet (not the system context menu).
     var onLongPress: (() -> Void)? = nil
@@ -10,93 +13,86 @@ struct HabitRow: View {
     @State private var pressed = false
     @State private var holdTick = 0
 
-    private var fill: Color {
-        if habit.isCompleted { return Brand.habitColor(habit.id) }
-        if habit.isSkipped { return Brand.skipped }
-        return Brand.card
-    }
-
-    private var textColor: Color {
-        if habit.isCompleted { return Brand.onHabitColor(habit.id) }
-        if habit.isSkipped { return Brand.muted }
-        return Brand.ink
-    }
-
     var body: some View {
-        HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .top, spacing: 10) {
+            Text(lane > 0 ? String(format: "%02d", lane) : "—")
+                .font(.mono(11))
+                .foregroundStyle(Brand.muted)
+                .frame(width: 22, alignment: .leading)
+                .padding(.top, 4)
+
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(habit.title)
-                        .font(.serif(22))
+                        .font(.sans(18, weight: habit.isCompleted ? .heavy : .regular))
+                        .tracking(-0.3)
                         .strikethrough(habit.isSkipped, color: Brand.muted)
+                        .foregroundStyle(habit.isSkipped ? Brand.muted : Brand.ink)
                         .multilineTextAlignment(.leading)
-                    if showSchedule, let label = Schedule.label(habit.frequency) {
-                        Text(label)
-                            .font(.display(8))
-                            .textCase(.uppercase)
-                            .tracking(1.2)
-                            .opacity(0.6)
-                    }
+                    Spacer(minLength: 4)
+                    Text(statusLabel)
+                        .font(.mono(9))
+                        .foregroundStyle(habit.isCompleted ? Palette.current.accentColor : Brand.muted)
                 }
-                .foregroundStyle(textColor)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                checkbox
+                if showSchedule, let label = Schedule.label(habit.frequency) {
+                    Text(label.uppercased()).font(.mono(8)).foregroundStyle(Brand.muted)
+                }
+                laneBar
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .frame(minHeight: 68)
-            .contentShape(Rectangle())
-            .modifier(HabitPressLook(fill: fill, pressed: pressed))
-            .onTapGesture(perform: onTap)
-            .onLongPressGesture(minimumDuration: 0.4, pressing: { p in
-                withAnimation(.spring(duration: 0.15)) { pressed = p }
-            }, perform: {
-                guard let onLongPress else { return }
-                holdTick += 1
-                onLongPress()
-            })
-            .sensoryFeedback(.impact(weight: .heavy), trigger: holdTick)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(named: "Options") { onLongPress?() }
-            .sensoryFeedback(trigger: habit.status) { _, new in
-            new == .completed ? .impact(weight: .medium) : .impact(weight: .light)
         }
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
+        .rule()
+        .opacity(pressed ? 0.55 : 1)
+        .onTapGesture(perform: onTap)
+        .onLongPressGesture(minimumDuration: 0.4, pressing: { p in
+            withAnimation(.easeOut(duration: 0.12)) { pressed = p }
+        }, perform: {
+            guard let onLongPress else { return }
+            holdTick += 1
+            onLongPress()
+        })
+        .sensoryFeedback(.impact(weight: .heavy), trigger: holdTick)
+        .sensoryFeedback(trigger: habit.status) { _, new in
+            new == .completed ? .impact(flexibility: .rigid, intensity: 0.9) : .impact(weight: .light)
+        }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(habit.title)
         .accessibilityValue(habit.isCompleted ? "Done" : habit.isSkipped ? "Skipped" : "Not done")
+        .accessibilityAddTraits(.isButton)
         .accessibilityHint("Double-tap to toggle")
+        .accessibilityAction(named: "Options") { onLongPress?() }
     }
 
-    private var checkbox: some View {
-        ZStack {
-            Rectangle().fill(habit.isCompleted ? Brand.pureBlack : (habit.isSkipped ? Brand.skipped : Brand.card))
-            Rectangle().strokeBorder(habit.isSkipped ? Color.gray : Brand.ink, lineWidth: Brand.border)
+    private var statusLabel: String {
+        if habit.isCompleted { return "DONE" }
+        if habit.isSkipped { return "SKIP" }
+        return ""
+    }
+
+    private var laneBar: some View {
+        ZStack(alignment: .leading) {
             if habit.isSkipped {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .black))
-                    .foregroundStyle(Brand.muted)
-            } else if habit.isCompleted {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 14, weight: .black))
-                    .foregroundStyle(habit.id % 4 == 1 ? Brand.yellow : .white)
-                    .transition(.scale.combined(with: .opacity))
+                Line().stroke(Brand.skippedStrong, style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)
+            } else {
+                Rectangle().fill(Brand.hairline).frame(height: 1)
             }
+            Rectangle()
+                .fill(Palette.current.accentColor)
+                .frame(height: 5)
+                .scaleEffect(x: habit.isCompleted ? 1 : 0, y: 1, anchor: .leading)
+                .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.22), value: habit.isCompleted)
         }
-        .frame(width: 30, height: 30)
-        .animation(.spring(duration: 0.25, bounce: 0.5), value: habit.status)
+        .frame(height: 5)
     }
 }
 
-/// Hard-shadow card that sinks while pressed.
-struct HabitPressLook: ViewModifier {
-    let fill: Color
-    let pressed: Bool
-    func body(content: Content) -> some View {
-        let p = pressed
-        content
-            .background(fill.animation(.easeOut(duration: 0.2)))
-            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
-            .offset(x: p ? 2 : 0, y: p ? 2 : 0)
-            .background(Brand.ink.offset(x: p ? 2 : 4, y: p ? 2 : 4))
-            .animation(.spring(duration: 0.15), value: p)
+/// Horizontal line shape (for dashed lane markings).
+struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.width, y: rect.midY))
+        return p
     }
 }

@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var showServer = false
     @State private var serverURL = AppGroup.defaults.string(forKey: "api_base_url") ?? ""
     @State private var showDeleteAccount = false
+    @State private var nameDraft = ""
     @State private var deletePassword = ""
 
     enum Confirm: Identifiable {
@@ -27,8 +28,9 @@ struct SettingsView: View {
             ScreenHeader(title: "Settings")
             ScrollView {
                 VStack(alignment: .leading, spacing: 36) {
-                    appearanceSection
+                    profileSection
                     paletteSection
+                    appearanceSection
                     remindersSection
                     if !model.archived.isEmpty { archivedSection }
                     dataSection
@@ -42,7 +44,14 @@ struct SettingsView: View {
             }
         }
         .background(Brand.paper)
-        .task { await model.loadArchived() }
+        .task {
+            nameDraft = model.displayName
+            await model.loadArchived()
+            if model.displayName.isEmpty, let n = try? await APIClient.shared.me().name, !n.isEmpty {
+                model.displayName = n
+                nameDraft = n
+            }
+        }
         .alert("Delete account?", isPresented: $showDeleteAccount) {
             SecureField("Password", text: $deletePassword)
             Button("Cancel", role: .cancel) {}
@@ -85,60 +94,83 @@ struct SettingsView: View {
 
     // MARK: - Sections
 
+    private var profileSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle(text: "Your name")
+            TextField("", text: $nameDraft, prompt: Text("Shown to friends").foregroundStyle(Brand.muted))
+                .font(.sans(20, weight: .heavy))
+                .foregroundStyle(Brand.ink)
+                .tint(model.palette.accentColor)
+                .submitLabel(.done)
+                .onSubmit { Task { await model.saveDisplayName(nameDraft) } }
+                .padding(.vertical, 8)
+                .rule()
+            Text("FRIENDS SEE THIS NAME. PRESS RETURN TO SAVE.").font(.mono(8)).foregroundStyle(Brand.muted)
+        }
+    }
+
     private var appearanceSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             SectionTitle(text: "Appearance")
             HStack(spacing: 0) {
                 ForEach([("system", "Auto"), ("light", "Light"), ("dark", "Dark")], id: \.0) { id, label in
                     let active = model.appearance == id
                     Button { model.appearance = id } label: {
                         Text(label)
-                            .font(.display(12))
+                            .font(.mono(10))
                             .textCase(.uppercase)
-                            .tracking(1.5)
-                            .foregroundStyle(active ? Brand.paper : Brand.ink.opacity(0.5))
+                            .foregroundStyle(active ? Brand.paper : Brand.ink)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 9)
                             .background(active ? Brand.ink : .clear)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(4)
-            .brutalCard()
-            .padding(.trailing, 4)
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
             .sensoryFeedback(.selection, trigger: model.appearance)
         }
     }
 
+    /// Track colours: the user picks a palette; its accent tints the whole app.
     private var paletteSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(text: "Heatmap palette")
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(text: "Track colours")
             ForEach(Palette.all) { p in
                 let active = model.paletteID == p.id
-                Button { model.paletteID = p.id } label: {
-                    HStack {
-                        Text(p.name).font(.serif(20))
-                        Spacer()
-                        HStack(spacing: 3) {
-                            ForEach(1..<5) { i in
-                                Rectangle().fill(p.colors[i]).frame(width: 22, height: 22)
-                                    .overlay(Rectangle().strokeBorder(active ? Brand.paper.opacity(0.4) : Brand.ink.opacity(0.2), lineWidth: 1))
+                Button {
+                    withAnimation(.snappy) { model.paletteID = p.id }
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(p.name).font(.sans(18, weight: active ? .heavy : .regular))
+                            Spacer()
+                            Text(active ? "SELECTED" : "").font(.mono(9, weight: .bold)).foregroundStyle(p.accentColor)
+                        }
+                        HStack(spacing: 0) {
+                            ForEach(0..<7) { i in
+                                Rectangle().fill(p.color(for: Double(i) / 6)).frame(height: 12)
                             }
+                            Rectangle().fill(Brand.paper).frame(width: 8, height: 12)
+                            Rectangle().fill(p.accentColor).frame(width: 30, height: 12)
                         }
                     }
-                    .foregroundStyle(active ? Brand.paper : Brand.ink)
-                    .padding(14)
-                    .background(active ? Brand.ink : Brand.card)
-                    .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
-                    .background(Brand.ink.offset(x: 4, y: 4))
+                    .foregroundStyle(Brand.ink)
+                    .padding(.vertical, 13)
+                    .padding(.leading, active ? 10 : 0)
+                    .overlay(alignment: .leading) {
+                        if active { Rectangle().fill(p.accentColor).frame(width: 3) }
+                    }
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(DimPressStyle())
                 .sensoryFeedback(.selection, trigger: active)
+                .rule()
             }
+            Text("THE SCALE COLOURS YOUR YEAR TRACK; THE LAST SWATCH IS THE ACCENT USED ACROSS THE APP.")
+                .font(.mono(8)).foregroundStyle(Brand.muted).padding(.top, 8)
         }
-        .padding(.trailing, 4)
     }
 
     private var remindersSection: some View {

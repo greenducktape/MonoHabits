@@ -1,49 +1,53 @@
 import SwiftUI
 
-// MARK: - Brutalist card: white fill, thick black border, hard offset shadow
+// MARK: - Card: in Stadion a "card" is a flat panel framed by a hairline.
+// (Kept the brutalCard name so every screen picks up the new look.)
 
 struct BrutalCard: ViewModifier {
-    var fill: Color = Brand.card
-    var shadow: CGFloat = 4
+    var fill: Color = Brand.paper
+    var shadow: CGFloat = 0   // ignored: Stadion has no shadows
     var border: CGFloat = Brand.border
 
     func body(content: Content) -> some View {
         content
             .background(fill)
             .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: border))
-            .background(Brand.ink.offset(x: shadow, y: shadow))
     }
 }
 
 extension View {
-    func brutalCard(fill: Color = Brand.card, shadow: CGFloat = 4, border: CGFloat = Brand.border) -> some View {
+    func brutalCard(fill: Color = Brand.paper, shadow: CGFloat = 0, border: CGFloat = Brand.border) -> some View {
         modifier(BrutalCard(fill: fill, shadow: shadow, border: border))
+    }
+
+    /// A full-width hairline under the view (Swiss rule).
+    func rule(_ color: Color = Brand.hairline, height: CGFloat = 1) -> some View {
+        overlay(alignment: .bottom) { Rectangle().fill(color).frame(height: height) }
     }
 }
 
 // MARK: - Buttons
 
+/// Flat block button: ink (or any) fill, uppercase grotesk label, dims when pressed.
 struct BrutalButtonStyle: ButtonStyle {
     var fill: Color = Brand.ink
     var foreground: Color = Brand.paper
-    var shadow: CGFloat = 4
+    var shadow: CGFloat = 0
     var compact = false
 
     func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed
         configuration.label
-            .font(.display(compact ? 11 : 13))
+            .font(.sans(compact ? 12 : 14, weight: .heavy))
             .textCase(.uppercase)
-            .tracking(compact ? 1.2 : 2)
+            .tracking(compact ? 1 : 1.4)
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, compact ? 12 : 18)
+            .padding(.vertical, compact ? 13 : 17)
             .padding(.horizontal, 12)
             .background(fill)
-            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
-            .offset(x: pressed ? shadow : 0, y: pressed ? shadow : 0)
-            .background(Brand.ink.offset(x: shadow, y: shadow))
-            .animation(.spring(duration: 0.15), value: pressed)
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: fill == Brand.paper || fill == Brand.card ? 1 : 0))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -54,47 +58,46 @@ extension ButtonStyle where Self == BrutalButtonStyle {
     }
 }
 
-/// Small square icon button (date arrows, month arrows).
+/// Small square icon button (date arrows, period arrows): hairline square.
 struct SquareIconButton: View {
     let systemName: String
-    var size: CGFloat = 38
+    var size: CGFloat = 34
     var disabled = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 14, weight: .black))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Brand.ink)
                 .frame(width: size, height: size)
+                .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+                .contentShape(Rectangle())
         }
-        .buttonStyle(SquarePressStyle())
+        .buttonStyle(DimPressStyle())
         .disabled(disabled)
-        .opacity(disabled ? 0.3 : 1)
+        .opacity(disabled ? 0.25 : 1)
     }
 }
 
-struct SquarePressStyle: ButtonStyle {
+struct DimPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed
-        configuration.label
-            .background(pressed ? Brand.yellow : Brand.card)
-            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
-            .offset(x: pressed ? 2 : 0, y: pressed ? 2 : 0)
-            .background(Brand.ink.offset(x: 2, y: 2))
+        configuration.label.opacity(configuration.isPressed ? 0.5 : 1)
     }
 }
+typealias SquarePressStyle = DimPressStyle
 
 // MARK: - Text styles
 
+/// Small uppercase mono label above content.
 struct Eyebrow: View {
     let text: String
-    var color: Color = Brand.ink.opacity(0.5)
+    var color: Color = Brand.muted
     var body: some View {
         Text(text)
-            .font(.display(10))
+            .font(.mono(10))
             .textCase(.uppercase)
-            .tracking(1.6)
+            .tracking(0.6)
             .foregroundStyle(color)
     }
 }
@@ -103,39 +106,40 @@ struct SectionTitle: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.display(14))
+            .font(.mono(11))
             .textCase(.uppercase)
-            .tracking(2)
+            .tracking(0.8)
             .foregroundStyle(Brand.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 8)
+            .rule(Brand.ink)
             .padding(.bottom, 4)
     }
 }
 
-// MARK: - Screen header (thick bottom rule, centered caps title)
+// MARK: - Screen header: bold caps title left, ink rule below
 
 struct ScreenHeader<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        ZStack {
+        HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.display(15))
+                .font(.sans(14, weight: .black))
                 .textCase(.uppercase)
-                .tracking(2)
+                .tracking(0.4)
                 .lineLimit(1)
                 .contentTransition(.numericText())
-            HStack {
-                Spacer()
-                trailing()
-            }
+            Spacer()
+            trailing()
         }
-        .padding(.horizontal, 16)
-        .frame(height: 52)
+        .foregroundStyle(Brand.ink)
+        .padding(.horizontal, 20)
+        .frame(height: 48)
         .frame(maxWidth: .infinity)
         .background(Brand.paper)
-        .overlay(alignment: .bottom) { Rectangle().fill(Brand.ink).frame(height: Brand.border) }
+        .rule(Brand.ink)
     }
 }
 
@@ -161,26 +165,27 @@ struct Toast: Equatable, Identifiable {
 struct ToastView: View {
     let toast: Toast
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
+            Rectangle().fill(toast.isError ? Brand.red : Brand.accent).frame(width: 4, height: 18)
             Text(toast.message)
-                .multilineTextAlignment(.center)
+                .font(.sans(14, weight: .semibold))
+                .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
             if let label = toast.actionLabel, let action = toast.action {
                 Button(action: action) {
                     Text(label)
-                        .underline()
+                        .font(.mono(12, weight: .bold))
+                        .textCase(.uppercase)
                         .padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
             }
         }
-            .font(.display(11))
-            .textCase(.uppercase)
-            .tracking(1.4)
-            .foregroundStyle(toast.isError ? .white : Brand.pureBlack)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .brutalCard(fill: toast.isError ? Brand.red : Brand.yellow)
-            .padding(.horizontal, 24)
+        .foregroundStyle(Brand.paper)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(Brand.ink)
+        .padding(.horizontal, 16)
     }
 }
 
@@ -191,9 +196,9 @@ struct PulsingLabel: View {
     @State private var on = false
     var body: some View {
         Text(text)
-            .font(.display(13))
+            .font(.mono(11))
             .textCase(.uppercase)
-            .tracking(2)
+            .foregroundStyle(Brand.ink)
             .opacity(on ? 1 : 0.35)
             .onAppear {
                 withAnimation(.easeInOut(duration: 0.75).repeatForever()) { on = true }

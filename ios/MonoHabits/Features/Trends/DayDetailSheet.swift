@@ -83,4 +83,5 @@ struct DayDetailSheet: View {
 
 extension Notification.Name {
     static let showTodayTab = Notification.Name("showTodayTab")
+    static let showFriendsTab = Notification.Name("showFriendsTab")
 }

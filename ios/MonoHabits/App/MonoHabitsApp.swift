@@ -16,10 +16,7 @@ struct MonoHabitsApp: App {
                 .preferredColorScheme(model.colorScheme)
                 .tint(Brand.ink)
                 .onAppear { model.start() }
-                .onOpenURL { url in
-                    // monohabits://today from the widget
-                    if url.host == "today" { model.jump(to: Date()) }
-                }
+                .onOpenURL { url in model.handle(url: url) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, model.phase == .signedIn {
@@ -63,48 +60,64 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: model.phase)
+        // A palette change re-tints everything (accent is read from the palette).
+        .id(model.paletteID)
+        .sheet(item: Binding(get: { model.phase == .signedIn ? model.pendingInvite : nil },
+                             set: { model.pendingInvite = $0 })) { invite in
+            InviteSheet(invite: invite)
+        }
     }
 }
 
 enum Tab: String, CaseIterable {
-    case today, trends, wall, settings
+    case today, trends, friends, wall, settings
 
-    var label: String { rawValue.capitalized }
+    var label: String { rawValue.uppercased() }
 
     var icon: String {
         switch self {
         case .today: "calendar"
-        case .trends: "chart.bar"
-        case .wall: "square.grid.3x3.square"
+        case .trends: "capsule.portrait"
+        case .friends: "person.2"
+        case .wall: "list.number"
         case .settings: "gearshape"
         }
     }
 }
 
 struct MainTabs: View {
-    @State private var tab: Tab = {
-        #if DEBUG
-        if let t = UserDefaults.standard.string(forKey: "debug_tab"), let tab = Tab(rawValue: t) { return tab }
-        #endif
-        return .today
-    }()
+    @Environment(AppModel.self) private var model
+    @State private var tab: Tab = .today
 
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $tab) {
                 TodayView().tag(Tab.today).toolbar(.hidden, for: .tabBar)
                 TrendsView().tag(Tab.trends).toolbar(.hidden, for: .tabBar)
+                FriendsView().tag(Tab.friends).toolbar(.hidden, for: .tabBar)
                 WallView().tag(Tab.wall).toolbar(.hidden, for: .tabBar)
                 SettingsView().tag(Tab.settings).toolbar(.hidden, for: .tabBar)
             }
-            BrutalTabBar(selection: $tab)
+            StadionTabBar(selection: $tab, accent: model.palette.accentColor)
         }
         .onReceive(NotificationCenter.default.publisher(for: .showTodayTab)) { _ in tab = .today }
+        #if DEBUG
+        .task {
+            // Switch like a user would, after the first frame.
+            if let t = UserDefaults.standard.string(forKey: "debug_tab"), let target = Tab(rawValue: t), target != .today {
+                try? await Task.sleep(for: .seconds(1))
+                tab = target
+            }
+        }
+        #endif
+        .onReceive(NotificationCenter.default.publisher(for: .showFriendsTab)) { _ in tab = .friends }
     }
 }
 
-struct BrutalTabBar: View {
+/// Hairline-topped tab bar: thin icons, mono labels, accent for the active tab.
+struct StadionTabBar: View {
     @Binding var selection: Tab
+    let accent: Color
 
     var body: some View {
         HStack(spacing: 0) {
@@ -113,29 +126,25 @@ struct BrutalTabBar: View {
                 Button {
                     selection = t
                 } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: active ? "\(t.icon)" : t.icon)
-                            .font(.system(size: 21, weight: active ? .heavy : .regular))
-                            .symbolVariant(active ? .fill : .none)
-                            .frame(height: 26)
-                        Text(t.label)
-                            .font(.display(9))
-                            .textCase(.uppercase)
-                            .tracking(1)
+                    VStack(spacing: 5) {
+                        Image(systemName: t.icon)
+                            .font(.system(size: 18, weight: active ? .semibold : .light))
+                            .frame(height: 22)
+                        Text(t.label).font(.mono(8))
                     }
-                    .foregroundStyle(active ? Brand.ink : Brand.ink.opacity(0.35))
+                    .foregroundStyle(active ? accent : Brand.ink.opacity(0.4))
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 10)
-                    .padding(.bottom, 4)
+                    .padding(.top, 9)
+                    .padding(.bottom, 3)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(t.label)
+                .accessibilityLabel(t.rawValue.capitalized)
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
         .sensoryFeedback(.selection, trigger: selection)
         .background(Brand.paper.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Brand.ink).frame(height: Brand.border) }
+        .overlay(alignment: .top) { Rectangle().fill(Brand.ink).frame(height: 1) }
     }
 }

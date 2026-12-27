@@ -5,14 +5,15 @@ struct TrendsView: View {
 
     enum Range: String, CaseIterable { case week, month, year }
 
-    @State private var range: Range = .week
+    @State private var range: Range = .year
     @State private var anchor = Date()
     @State private var selectedDay: DayRef?
     @State private var reviewYear: YearRef?
 
     struct YearRef: Identifiable { let id: Int }
-
     struct DayRef: Identifiable { let id: String }
+
+    private var year: Int { Day.calendar.component(.year, from: anchor) }
 
     var body: some View {
         let summary = StatsSummary(model.stats)
@@ -20,46 +21,47 @@ struct TrendsView: View {
         VStack(spacing: 0) {
             ScreenHeader(title: "Trends")
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(alignment: .leading, spacing: 0) {
                     rangePicker
+                        .padding(.top, 14)
+                    periodNav(summary)
+                        .padding(.vertical, 14)
 
-                    VStack(alignment: .leading, spacing: 16) {
-                        periodNav(summary)
+                    Group {
                         if model.stats == nil {
                             PulsingLabel(text: "Loading stats…")
-                                .frame(maxWidth: .infinity, minHeight: 220)
+                                .frame(maxWidth: .infinity, minHeight: 300)
                         } else {
                             switch range {
-                            case .week: WeekChart(anchor: anchor, summary: summary, palette: model.palette, onTap: open)
-                            case .month: MonthGrid(anchor: anchor, summary: summary, palette: model.palette, onTap: open)
-                            case .year: YearGrid(year: Day.calendar.component(.year, from: anchor), summary: summary, palette: model.palette, onTap: open)
+                            case .week:
+                                WeekChart(anchor: anchor, summary: summary, palette: model.palette, onTap: open)
+                                    .padding(.vertical, 10)
+                            case .month:
+                                MonthGrid(anchor: anchor, summary: summary, palette: model.palette, onTap: open)
+                            case .year:
+                                RacetrackView(year: year, summary: summary, palette: model.palette, onSelect: open)
+                                    .frame(height: 470)
                             }
                         }
-                        legend
                     }
-                    .padding(18)
-                    .brutalCard()
+
+                    legend.padding(.top, 14)
+
+                    SectionTitle(text: "Numbers").padding(.top, 28)
+                    statRow("Current streak", "\(summary.currentStreak)", summary.currentStreak == 1 ? "day" : "days", accent: true)
+                    statRow("Best streak", "\(summary.longestStreak)", "days")
+                    statRow("Completion", "\(model.stats?.completionRate ?? 0)%", "all time")
+                    statRow("Perfect days", "\(summary.perfectDays)", "100 % done")
 
                     if range == .year, model.stats != nil {
-                        Button {
-                            reviewYear = YearRef(id: Day.calendar.component(.year, from: anchor))
-                        } label: {
-                            Label("\(String(Day.calendar.component(.year, from: anchor))) in review", systemImage: "sparkles")
+                        Button { reviewYear = YearRef(id: year) } label: {
+                            Text("\(String(year)) in review →")
                         }
-                        .buttonStyle(.brutal(Brand.yellow, Brand.pureBlack))
-                        .padding(.trailing, 4)
+                        .buttonStyle(.brutal)
+                        .padding(.top, 24)
                     }
-
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) {
-                        StatTile(label: "Current streak", value: "\(summary.currentStreak)", unit: summary.currentStreak == 1 ? "day" : "days")
-                        StatTile(label: "Best streak", value: "\(summary.longestStreak)", unit: summary.longestStreak == 1 ? "day" : "days")
-                        StatTile(label: "Completion", value: "\(model.stats?.completionRate ?? 0)%", unit: "all time")
-                        StatTile(label: "Perfect days", value: "\(summary.perfectDays)", unit: "100 % done")
-                    }
-                    .padding(.trailing, 4)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 40)
             }
             .refreshable { await model.loadStatsIfNeeded(force: true) }
@@ -75,6 +77,21 @@ struct TrendsView: View {
         selectedDay = DayRef(id: Day.key(date))
     }
 
+    private func statRow(_ label: String, _ value: String, _ unit: String, accent: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(.sans(16, weight: .medium))
+            Spacer()
+            Text(value)
+                .font(.display(26)).tracking(-1)
+                .foregroundStyle(accent ? model.palette.accentColor : Brand.ink)
+                .contentTransition(.numericText())
+            Text(unit).font(.mono(9)).foregroundStyle(Brand.muted).frame(width: 58, alignment: .leading)
+        }
+        .foregroundStyle(Brand.ink)
+        .padding(.vertical, 12)
+        .rule()
+    }
+
     private var rangePicker: some View {
         HStack(spacing: 0) {
             ForEach(Range.allCases, id: \.self) { r in
@@ -82,20 +99,18 @@ struct TrendsView: View {
                     withAnimation(.snappy) { range = r }
                 } label: {
                     Text(r.rawValue)
-                        .font(.display(12))
+                        .font(.mono(10))
                         .textCase(.uppercase)
-                        .tracking(2)
-                        .foregroundStyle(range == r ? Brand.paper : Brand.ink.opacity(0.5))
+                        .foregroundStyle(range == r ? Brand.paper : Brand.ink)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 8)
                         .background(range == r ? Brand.ink : .clear)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
-        .brutalCard()
+        .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
         .sensoryFeedback(.selection, trigger: range)
     }
 
@@ -105,7 +120,7 @@ struct TrendsView: View {
             switch range {
             case .week:
                 let w = Day.week(containing: anchor)
-                let t = Day.calendar.isDate(anchor, equalTo: Date(), toGranularity: .weekOfYear)
+                let t = cal.isDate(anchor, equalTo: Date(), toGranularity: .weekOfYear)
                     ? "This week"
                     : "\(Day.format(w.first!, "MMM d")) – \(Day.format(w.last!, "MMM d"))"
                 return (t, w.last! < Day.startOfDay(Date()), w)
@@ -113,28 +128,26 @@ struct TrendsView: View {
                 let days = Day.monthGrid(for: anchor).filter { cal.isDate($0, equalTo: anchor, toGranularity: .month) }
                 return (Day.format(anchor, "MMMM yyyy"), !cal.isDate(anchor, equalTo: Date(), toGranularity: .month), days)
             case .year:
-                let y = cal.component(.year, from: anchor)
-                return (String(y), y < cal.component(.year, from: Date()), Day.daysOfYear(y))
+                return (String(year), year < cal.component(.year, from: Date()), Day.daysOfYear(year))
             }
         }()
         let avg = summary.averageRatio(days)
 
-        return HStack(spacing: 10) {
-            SquareIconButton(systemName: "chevron.left", size: 34) { shift(-1) }
-            VStack(spacing: 2) {
+        return HStack(spacing: 12) {
+            SquareIconButton(systemName: "chevron.left") { shift(-1) }
+            VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.display(14))
-                    .textCase(.uppercase)
-                    .tracking(1.5)
+                    .font(.display(22)).tracking(-0.6)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(avg.map { "\(Int(($0 * 100).rounded())) % avg" } ?? "No data")
-                    .font(.serif(16))
-                    .foregroundStyle(Brand.ink.opacity(0.6))
+                Text(avg.map { "\(Int(($0 * 100).rounded()))% AVERAGE" } ?? "NO DATA")
+                    .font(.mono(9))
+                    .foregroundStyle(Brand.muted)
             }
-            .frame(maxWidth: .infinity)
-            SquareIconButton(systemName: "chevron.right", size: 34, disabled: !canGoForward) { shift(1) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            SquareIconButton(systemName: "chevron.right", disabled: !canGoForward) { shift(1) }
         }
+        .foregroundStyle(Brand.ink)
     }
 
     private func shift(_ delta: Int) {
@@ -145,15 +158,14 @@ struct TrendsView: View {
     }
 
     private var legend: some View {
-        HStack(spacing: 6) {
-            Text("Less").font(.display(8)).textCase(.uppercase).foregroundStyle(Brand.ink.opacity(0.5))
-            ForEach(0..<5) { i in
-                Rectangle().fill(model.palette.colors[i]).frame(width: 12, height: 12)
-                    .overlay(Rectangle().strokeBorder(Brand.ink.opacity(0.15), lineWidth: 1))
+        HStack(spacing: 0) {
+            Text("0%").font(.mono(8)).foregroundStyle(Brand.muted).padding(.trailing, 6)
+            ForEach(0..<7) { i in
+                Rectangle().fill(model.palette.color(for: Double(i) / 6)).frame(width: 18, height: 8)
             }
-            Text("More").font(.display(8)).textCase(.uppercase).foregroundStyle(Brand.ink.opacity(0.5))
+            Text("100%").font(.mono(8)).foregroundStyle(Brand.muted).padding(.leading, 6)
             Spacer()
-            Text("Tap a day").font(.display(8)).textCase(.uppercase).tracking(1).foregroundStyle(Brand.ink.opacity(0.4))
+            Text(range == .year ? "TAP OR DRAG THE TRACK" : "TAP A DAY").font(.mono(8)).foregroundStyle(Brand.muted)
         }
     }
 }
@@ -166,22 +178,19 @@ struct StatTile: View {
     let unit: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             Eyebrow(text: label)
             Text(value)
-                .font(.serif(44))
+                .font(.display(36)).tracking(-1.5)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText())
-            Text(unit)
-                .font(.display(9))
-                .textCase(.uppercase)
-                .tracking(1.2)
-                .foregroundStyle(Brand.ink.opacity(0.4))
+            Text(unit).font(.mono(9)).foregroundStyle(Brand.muted)
         }
+        .foregroundStyle(Brand.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .brutalCard()
+        .padding(.vertical, 12)
+        .rule(Brand.ink)
     }
 }
 
@@ -202,7 +211,7 @@ struct WeekChart: View {
                 let future = day > Date()
                 VStack(spacing: 8) {
                     Text(tracked ? "\(d!.count)/\(d!.total)" : "–")
-                        .font(.display(9))
+                        .font(.mono(9))
                         .monospacedDigit()
                         .foregroundStyle(Brand.ink.opacity(tracked ? 0.8 : 0.3))
                     GeometryReader { geo in
@@ -215,11 +224,11 @@ struct WeekChart: View {
                                     Rectangle().fill(Brand.ink).frame(height: tracked ? Brand.border : 0)
                                 }
                         }
-                        .overlay(Rectangle().strokeBorder(Day.isToday(day) ? Brand.blue : Brand.ink, lineWidth: Brand.border))
+                        .overlay(Rectangle().strokeBorder(Day.isToday(day) ? Brand.red : Brand.ink, lineWidth: Brand.border))
                     }
                     .frame(height: 160)
                     Text(Day.format(day, "EEE"))
-                        .font(.display(10))
+                        .font(.mono(10))
                         .textCase(.uppercase)
                         .tracking(1)
                 }
@@ -248,7 +257,7 @@ struct MonthGrid: View {
         VStack(spacing: 8) {
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(Array(["M", "T", "W", "T", "F", "S", "S"].enumerated()), id: \.offset) { _, l in
-                    Text(l).font(.display(10)).foregroundStyle(Brand.ink.opacity(0.5))
+                    Text(l).font(.mono(10)).foregroundStyle(Brand.ink.opacity(0.5))
                 }
             }
             LazyVGrid(columns: columns, spacing: 6) {
@@ -301,7 +310,7 @@ struct MiniMonth: View {
         let days = Day.monthGrid(for: first)
         VStack(alignment: .leading, spacing: 4) {
             Text(Day.format(first, "MMM"))
-                .font(.display(9))
+                .font(.mono(9))
                 .textCase(.uppercase)
                 .tracking(1)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1.5), count: 7), spacing: 1.5) {

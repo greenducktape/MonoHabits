@@ -55,46 +55,41 @@ struct TodayHabitsView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(family == .systemSmall ? "Today" : Day.format(entry.date, "EEE, MMM d"))
-                .font(.display(family == .systemSmall ? 11 : 12))
-                .textCase(.uppercase)
-                .tracking(1.2)
+        HStack(alignment: .lastTextBaseline) {
+            Text(family == .systemSmall ? Day.format(entry.date, "d") : Day.format(entry.date, "EEE d MMM").uppercased())
+                .font(family == .systemSmall ? .display(26) : .mono(10))
+                .tracking(family == .systemSmall ? -1.5 : 0)
             Spacer()
-            Text("\(done)/\(due)")
-                .font(.display(family == .systemSmall ? 13 : 14))
-                .monospacedDigit()
-                .foregroundStyle(due > 0 && done >= due ? Brand.green : Brand.ink)
+            (Text("\(done)").foregroundColor(Brand.ink) + Text("/\(due)").foregroundColor(Brand.skippedStrong))
+                .font(.display(family == .systemSmall ? 18 : 20)).tracking(-1)
         }
-        .padding(.bottom, 2)
+        .foregroundStyle(Brand.ink)
+        .padding(.bottom, 4)
+        .overlay(alignment: .bottom) { Rectangle().fill(Brand.ink).frame(height: 1) }
     }
 
+    /// One lane: name + accent bar that fills when done. Tapping toggles (no app launch).
     private func row(_ habit: Habit) -> some View {
-        let fill: Color = habit.isCompleted ? Brand.habitColor(habit.id) : habit.isSkipped ? Brand.skipped : Brand.card
-        let text: Color = habit.isCompleted ? Brand.onHabitColor(habit.id) : habit.isSkipped ? Brand.muted : Brand.ink
-        return Button(intent: ToggleHabitIntent(habitID: habit.id, date: entry.snapshot?.date ?? Day.todayKey)) {
-            HStack(spacing: 6) {
-                Text(habit.title)
-                    .font(.serif(family == .systemSmall ? 14 : 15))
-                    .strikethrough(habit.isSkipped)
-                    .lineLimit(1)
-                    .foregroundStyle(text)
-                Spacer(minLength: 0)
-                ZStack {
-                    Rectangle().fill(habit.isCompleted ? Brand.pureBlack : Brand.card)
-                    Rectangle().strokeBorder(Brand.ink, lineWidth: 2)
+        Button(intent: ToggleHabitIntent(habitID: habit.id, date: entry.snapshot?.date ?? Day.todayKey)) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(habit.title)
+                        .font(.sans(family == .systemSmall ? 12 : 13, weight: habit.isCompleted ? .heavy : .regular))
+                        .strikethrough(habit.isSkipped)
+                        .foregroundStyle(habit.isSkipped ? Brand.muted : Brand.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
                     if habit.isCompleted {
-                        Image(systemName: "checkmark").font(.system(size: 8, weight: .black))
-                            .foregroundStyle(habit.id % 4 == 1 ? Brand.yellow : .white)
+                        Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Palette.current.accentColor)
                     }
                 }
-                .frame(width: 15, height: 15)
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(Brand.hairline).frame(height: 1)
+                    if habit.isCompleted { Rectangle().fill(Palette.current.accentColor).frame(height: 3) }
+                }
+                .frame(height: 3)
             }
-            .padding(.horizontal, 8)
-            .frame(height: family == .systemSmall ? 28 : 30)
-            .background(fill)
-            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
-            .background(Brand.ink.offset(x: 2, y: 2))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(habit.isSkipped)
@@ -142,21 +137,23 @@ struct ProgressView_: View {
 
     private var smallSquare: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Today").font(.display(11)).textCase(.uppercase).tracking(1.2)
+            Text(Day.format(entry.date, "EEE d").uppercased()).font(.mono(9)).foregroundStyle(Brand.muted)
             Spacer()
-            Text("\(done)")
-                .font(.serif(64))
-                .monospacedDigit()
-                + Text("/\(due)").font(.serif(28)).foregroundColor(Brand.ink.opacity(0.5))
+            (Text("\(done)").foregroundColor(Brand.ink) + Text("/\(due)").foregroundColor(Brand.skippedStrong))
+                .font(.display(52)).tracking(-3)
+                .minimumScaleFactor(0.6)
             Spacer()
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(Brand.card)
-                    Rectangle().fill(ratio >= 1 ? Brand.green : Brand.ink).frame(width: g.size.width * ratio)
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Brand.ink).frame(height: 1)
+                GeometryReader { g in
+                    Rectangle().fill(Palette.current.accentColor).frame(width: g.size.width * ratio, height: 5)
                 }
-                .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
+                .frame(height: 5)
             }
-            .frame(height: 12)
+            .frame(height: 5)
+            Text(due > 0 && done >= due ? "ALL DONE" : "\(max(due - done, 0)) TO GO")
+                .font(.mono(9)).foregroundStyle(due > 0 && done >= due ? Palette.current.accentColor : Brand.muted)
+                .padding(.top, 6)
         }
     }
 }

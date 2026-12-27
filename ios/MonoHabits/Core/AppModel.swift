@@ -27,7 +27,7 @@ final class AppModel {
 
     // Settings
     var archived: [Habit] = []
-    var paletteID: String = AppGroup.defaults.string(forKey: "palette") ?? "traffic" {
+    var paletteID: String = Palette.named(AppGroup.defaults.string(forKey: "palette") ?? "cesped").id {
         didSet {
             AppGroup.defaults.set(paletteID, forKey: "palette")
             WidgetCenter.shared.reloadAllTimelines()
@@ -48,6 +48,13 @@ final class AppModel {
     }
 
     var toast: Toast?
+
+    // Friends
+    struct InviteRef: Identifiable { let id: String }  // id = invite token
+    var friends: [FriendSummary] = Cache.load([FriendSummary].self, from: "friends") ?? []
+    var friendsLoaded = false
+    var pendingInvite: InviteRef?
+    var displayName: String = AppGroup.defaults.string(forKey: "display_name") ?? ""
 
     var selectedKey: String { Day.key(selectedDate) }
     var isViewingToday: Bool { Day.isToday(selectedDate) }
@@ -429,6 +436,52 @@ final class AppModel {
             activeMilestone = milestones.first { $0.status == .active }
             handle(error)
         }
+    }
+
+    // MARK: - Friends
+
+    func loadFriends() async {
+        do {
+            friends = try await api.friends(on: Day.todayKey)
+            friendsLoaded = true
+        } catch {
+            friendsLoaded = true
+            handle(error, silent: !friends.isEmpty)
+        }
+    }
+
+    func acceptInvite(_ token: String) async {
+        do {
+            let res = try await api.acceptInvite(token)
+            await loadFriends()
+            show(res.friend.map { "You and \($0.name) are now friends" } ?? "Invite accepted")
+            NotificationCenter.default.post(name: .showFriendsTab, object: nil)
+        } catch {
+            handle(error)
+        }
+    }
+
+    func removeFriend(_ f: FriendSummary) async {
+        let backup = friends
+        withAnimation { friends.removeAll { $0.id == f.id } }
+        do { try await api.removeFriend(f.id) } catch { friends = backup; handle(error) }
+    }
+
+    func saveDisplayName(_ name: String) async {
+        let clean = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        displayName = clean
+        AppGroup.defaults.set(clean, forKey: "display_name")
+        do { try await api.updateName(clean) } catch { handle(error) }
+    }
+
+    /// monohabits://today, monohabits://invite/<token>, https://…/f/<token>
+    func handle(url: URL) {
+        if url.host == "today" { jump(to: Date()); return }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        var token: String?
+        if url.scheme == "monohabits", url.host == "invite" { token = parts.first }
+        if let i = parts.firstIndex(of: "f"), i + 1 < parts.count { token = parts[i + 1] }
+        if let token, !token.isEmpty { pendingInvite = InviteRef(id: token) }
     }
 
     // MARK: - Data management

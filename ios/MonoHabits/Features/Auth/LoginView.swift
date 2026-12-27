@@ -4,201 +4,177 @@ struct LoginView: View {
     @Environment(AppModel.self) private var model
 
     enum Mode { case login, register, reset }
+    enum Field { case email, code, password }
 
     @State private var mode: Mode = .login
     @State private var email = ""
     @State private var password = ""
-    @State private var recoveryCode = ""
+    @State private var code = ""            // emailed 6-digit code, or legacy recovery code
+    @State private var codeSent = false     // email reset: step 2
+    @State private var emailReset = false   // server can send reset emails
     @State private var error: String?
     @State private var success: String?
     @State private var loading = false
     @State private var newRecoveryCode: String?
     @FocusState private var focus: Field?
 
-    enum Field { case email, code, password }
+    private var accent: Color { model.palette.accentColor }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                if let code = newRecoveryCode {
-                    recoveryCard(code)
-                } else {
-                    formCard
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                if let rc = newRecoveryCode { recoveryCard(rc) } else { form }
             }
-            .padding(24)
-            .padding(.top, 40)
+            .foregroundStyle(Brand.ink)
+            .padding(.horizontal, 24)
+            .padding(.top, 36)
+            .padding(.bottom, 40)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Brand.paper)
+        .task { emailReset = await APIClient.shared.authConfig().emailReset }
     }
 
     private var title: String {
         switch mode {
-        case .login: "Login"
-        case .register: "Create Account"
-        case .reset: "Reset Password"
+        case .login: "Log in"
+        case .register: "Create account"
+        case .reset: codeSent ? "New password" : "Reset password"
         }
     }
 
-    private var formCard: some View {
-        VStack(spacing: 0) {
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Masthead
             Text(AppInfo.name)
-                .font(.display(40))
-                .textCase(.uppercase)
-                .tracking(-1)
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-            Text("Track your habits with brutalist elegance.")
-                .font(.serif(20))
-                .foregroundStyle(Brand.ink.opacity(0.7))
-                .multilineTextAlignment(.center)
-                .padding(.top, 6)
-                .padding(.bottom, 28)
+                .font(.display(72)).tracking(-5)
+                .lineLimit(1).minimumScaleFactor(0.5)
+            Text("One lap a year. One day at a time.")
+                .font(.sans(17)).foregroundStyle(Brand.muted)
+            Rectangle().fill(accent).frame(width: 56, height: 5).padding(.top, 18)
 
-            Text(title)
-                .font(.display(20))
-                .textCase(.uppercase)
-                .tracking(2)
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, 8)
-                .overlay(alignment: .bottom) { Rectangle().frame(height: 2) }
-                .padding(.bottom, 20)
-
-            if let error {
-                banner(error, fill: Brand.red.opacity(0.1), stroke: Brand.red, text: Brand.red)
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.sans(15, weight: .black)).textCase(.uppercase)
+                Spacer()
+                if mode == .reset && emailReset {
+                    Text(codeSent ? "STEP 2/2" : "STEP 1/2").font(.mono(9)).foregroundStyle(Brand.muted)
+                }
             }
-            if let success {
-                banner(success, fill: Color.green.opacity(0.15), stroke: Brand.ink, text: Brand.ink)
-            }
+            .padding(.top, 44).padding(.bottom, 10)
+            .rule(Brand.ink)
 
-            VStack(spacing: 18) {
-                underlinedField("Email address", text: $email, field: .email)
+            if let error { message(error, color: Brand.red) }
+            if let success { message(success, color: accent) }
+
+            VStack(spacing: 6) {
+                field("Email", text: $email, field: .email)
                     .keyboardType(.emailAddress)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.next)
                     .onSubmit { focus = mode == .reset ? .code : .password }
+                    .disabled(mode == .reset && codeSent)
 
-                if mode == .reset {
-                    underlinedField("Recovery code", text: $recoveryCode, field: .code)
+                if mode == .reset && (codeSent || !emailReset) {
+                    field(emailReset ? "6-digit code from the email" : "Recovery code", text: $code, field: .code)
+                        .keyboardType(emailReset ? .numberPad : .default)
+                        .textContentType(.oneTimeCode)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
-                        .submitLabel(.next)
-                        .onSubmit { focus = .password }
                 }
 
-                underlinedField(mode == .reset ? "New password" : "Password", text: $password, field: .password, secure: true)
-                    .textContentType(mode == .login ? .password : .newPassword)
-                    .submitLabel(.go)
-                    .onSubmit(submit)
+                if mode != .reset || codeSent || !emailReset {
+                    field(mode == .reset ? "New password" : "Password", text: $password, field: .password, secure: true)
+                        .textContentType(mode == .login ? .password : .newPassword)
+                        .submitLabel(.go)
+                        .onSubmit(submit)
+                }
             }
-            .padding(.bottom, 28)
+            .padding(.top, 8)
 
             Button(action: submit) {
-                Text(loading ? "Processing…" : (mode == .login ? "Log In" : title))
+                Text(loading ? "Working…" : buttonTitle)
             }
             .buttonStyle(.brutal)
             .disabled(loading)
             .opacity(loading ? 0.6 : 1)
+            .padding(.top, 26)
 
-            VStack(spacing: 14) {
-                if mode == .login {
-                    linkButton("Forgot password?") { switchTo(.reset) }
-                }
-                linkButton(mode == .reset ? "Back to login"
-                           : mode == .register ? "Already have an account? Log in"
-                           : "Need an account? Sign up") {
+            VStack(alignment: .leading, spacing: 14) {
+                if mode == .login { link("Forgot password?") { switchTo(.reset) } }
+                if mode == .reset && codeSent { link("Send a new code") { codeSent = false; code = "" } }
+                link(mode == .reset ? "Back to log in"
+                     : mode == .register ? "Have an account? Log in"
+                     : "New here? Create an account") {
                     switchTo(mode == .login ? .register : .login)
                 }
             }
             .padding(.top, 26)
         }
-        .padding(24)
-        .brutalCard(shadow: 8)
     }
 
-    private func recoveryCard(_ code: String) -> some View {
-        VStack(spacing: 20) {
-            Text("Save your recovery code")
-                .font(.display(20))
-                .textCase(.uppercase)
-                .tracking(1.5)
-                .multilineTextAlignment(.center)
-            Text("You need it if you ever forget your password. There is no email reset.")
-                .font(.serif(19))
-                .foregroundStyle(Brand.ink.opacity(0.7))
-                .multilineTextAlignment(.center)
-            Text(code)
-                .font(.system(size: 30, weight: .bold, design: .monospaced))
-                .tracking(4)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 22)
-                .background(Brand.paper)
-                .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: Brand.border))
-            HStack(spacing: 12) {
-                Button {
-                    UIPasteboard.general.string = code
-                    model.show("Copied")
-                } label: { Text("Copy") }
-                .buttonStyle(.brutal(Brand.card, Brand.ink))
-                ShareLink(item: "\(AppInfo.name) recovery code: \(code)") {
-                    Text("Share").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.brutal(Brand.card, Brand.ink))
-            }
-            Button("I have saved it") { model.didSignIn() }
-                .buttonStyle(.brutal)
+    private var buttonTitle: String {
+        switch mode {
+        case .login: "Log in"
+        case .register: "Create account"
+        case .reset: (emailReset && !codeSent) ? "Email me a code" : "Set new password"
         }
-        .padding(24)
-        .brutalCard(shadow: 8)
+    }
+
+    private func recoveryCard(_ rc: String) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Save your\nrecovery code.").font(.display(36)).tracking(-1.6)
+            Text("You need it if you ever forget your password.").font(.sans(16)).foregroundStyle(Brand.muted)
+            Text(rc)
+                .font(.mono(34, weight: .bold)).tracking(5)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 18)
+                .overlay(alignment: .top) { Rectangle().fill(Brand.ink).frame(height: 1) }
+                .rule(Brand.ink)
+            HStack(spacing: 10) {
+                Button { UIPasteboard.general.string = rc; model.show("Copied") } label: { Text("Copy") }
+                    .buttonStyle(.brutal(Brand.paper, Brand.ink, compact: true))
+                ShareLink(item: "\(AppInfo.name) recovery code: \(rc)") { Text("Share").frame(maxWidth: .infinity) }
+                    .buttonStyle(.brutal(Brand.paper, Brand.ink, compact: true))
+            }
+            Button("I've saved it") { model.didSignIn() }.buttonStyle(.brutal)
+        }
     }
 
     // MARK: - Pieces
 
-    private func underlinedField(_ placeholder: String, text: Binding<String>, field: Field, secure: Bool = false) -> some View {
+    private func field(_ placeholder: String, text: Binding<String>, field: Field, secure: Bool = false) -> some View {
         Group {
             if secure {
-                SecureField("", text: text, prompt: Text(placeholder.uppercased()).foregroundStyle(Brand.ink.opacity(0.3)))
+                SecureField("", text: text, prompt: Text(placeholder).foregroundStyle(Brand.muted))
             } else {
-                TextField("", text: text, prompt: Text(placeholder.uppercased()).foregroundStyle(Brand.ink.opacity(0.3)))
+                TextField("", text: text, prompt: Text(placeholder).foregroundStyle(Brand.muted))
             }
         }
         .focused($focus, equals: field)
-        .font(.display(18))
+        .font(.sans(19, weight: .medium))
         .foregroundStyle(Brand.ink)
-        .tint(Brand.ink)
-        .padding(.vertical, 10)
+        .tint(accent)
+        .padding(.vertical, 14)
         .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(focus == field ? Brand.blue : Brand.ink)
-                .frame(height: Brand.border)
+            Rectangle().fill(focus == field ? accent : Brand.hairline).frame(height: focus == field ? 2 : 1)
         }
     }
 
-    private func banner(_ text: String, fill: Color, stroke: Color, text textColor: Color) -> some View {
-        Text(text)
-            .font(.display(11))
-            .textCase(.uppercase)
-            .tracking(1.2)
-            .foregroundStyle(textColor)
-            .frame(maxWidth: .infinity)
-            .padding(12)
-            .background(fill)
-            .overlay(Rectangle().strokeBorder(stroke, lineWidth: Brand.border))
-            .padding(.bottom, 18)
+    private func message(_ text: String, color: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Rectangle().fill(color).frame(width: 3)
+            Text(text).font(.sans(14, weight: .semibold)).foregroundStyle(color == Brand.red ? Brand.red : Brand.ink)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 14)
     }
 
-    private func linkButton(_ title: String, action: @escaping () -> Void) -> some View {
+    private func link(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.display(11))
-                .textCase(.uppercase)
-                .tracking(1.4)
-                .underline(true, color: Brand.ink.opacity(0.6))
-                .foregroundStyle(Brand.ink.opacity(0.6))
+            Text(title.uppercased()).font(.mono(10)).foregroundStyle(Brand.ink).underline(true, color: Brand.hairline)
         }
     }
 
@@ -206,6 +182,8 @@ struct LoginView: View {
         withAnimation(.snappy) { mode = m }
         error = nil
         success = nil
+        codeSent = false
+        code = ""
     }
 
     private func submit() {
@@ -213,9 +191,29 @@ struct LoginView: View {
         error = nil
         success = nil
         let mail = email.trimmingCharacters(in: .whitespaces)
-        guard mail.contains("@") else { error = "Enter a valid email"; return }
+        guard mail.contains("@") else { error = "Enter a valid email."; return }
+
+        // Email reset, step 1: just send the code.
+        if mode == .reset && emailReset && !codeSent {
+            loading = true
+            Task {
+                defer { loading = false }
+                do {
+                    try await APIClient.shared.sendResetCode(email: mail)
+                    codeSent = true
+                    success = "If an account exists for \(mail), a code is on its way. Check your inbox."
+                    focus = .code
+                } catch { self.error = error.localizedDescription }
+            }
+            return
+        }
+
         guard password.count >= (mode == .login ? 1 : 8) else {
-            error = mode == .login ? "Enter your password" : "Password must be at least 8 characters"
+            error = mode == .login ? "Enter your password." : "Password must be at least 8 characters."
+            return
+        }
+        if mode == .reset && code.trimmingCharacters(in: .whitespaces).isEmpty {
+            error = "Enter the code."
             return
         }
         loading = true
@@ -229,17 +227,21 @@ struct LoginView: View {
                     model.didSignIn()
                 case .register:
                     let res = try await APIClient.shared.register(email: mail, password: password)
-                    if let code = res.user?.recoveryCode {
-                        newRecoveryCode = code
+                    // With email reset available, no recovery code to write down.
+                    if !emailReset, let rc = res.user?.recoveryCode {
+                        newRecoveryCode = rc
                     } else {
                         model.didSignIn()
                     }
                 case .reset:
-                    try await APIClient.shared.resetPassword(email: mail, recoveryCode: recoveryCode, newPassword: password)
-                    success = "Password reset. You can log in now."
-                    mode = .login
+                    if emailReset {
+                        try await APIClient.shared.resetPassword(email: mail, emailCode: code, newPassword: password)
+                    } else {
+                        try await APIClient.shared.resetPassword(email: mail, recoveryCode: code, newPassword: password)
+                    }
+                    switchTo(.login)
+                    success = "Password changed. Log in with the new one."
                     password = ""
-                    recoveryCode = ""
                 }
             } catch {
                 self.error = error.localizedDescription

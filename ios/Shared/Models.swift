@@ -263,3 +263,42 @@ struct ImportResponse: Decodable {
     let count: Int?
     let error: String?
 }
+
+// MARK: - Friends
+
+struct FriendSummary: Decodable, Identifiable, Hashable {
+    struct Today: Decodable, Hashable { let done: Int; let total: Int }
+    let id: Int
+    let name: String
+    let today: Today
+    let currentStreak: Int
+    let completionRate: Int
+    let last7: [Double]
+
+    enum CodingKeys: String, CodingKey { case id, name, today, currentStreak, completionRate, last7 }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.flexInt(.id)
+        name = (try? c.decode(String.self, forKey: .name)) ?? "Friend"
+        today = (try? c.decode(Today.self, forKey: .today)) ?? Today(done: 0, total: 0)
+        currentStreak = c.flexIntIfPresent(.currentStreak) ?? 0
+        completionRate = c.flexIntIfPresent(.completionRate) ?? 0
+        last7 = (try? c.decode([Double].self, forKey: .last7)) ?? []
+    }
+}
+
+struct FriendDetail: Decodable {
+    let id: Int
+    let name: String
+    let stats: Stats
+    let habits: [Habit]
+}
+
+struct InviteLink: Decodable { let token: String; let url: String }
+struct InviteInfo: Decodable { let name: String }
+struct AcceptedInvite: Decodable {
+    struct Friend: Decodable { let id: Int; let name: String }
+    let friend: Friend?
+}
+struct AuthConfig: Decodable { let emailReset: Bool }
+struct Me: Decodable { let email: String?; let name: String? }
