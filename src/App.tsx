@@ -1736,6 +1736,27 @@ const SettingsScreen = ({ onHabitRestored }: { onHabitRestored: () => void }) =>
   );
 };
 
+// --- Invite links (/f/<token>) ---
+
+const InviteBanner = ({ token }: { token: string }) => {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(`/api/friends/invite/${token}`).then(r => r.ok ? r.json() : null).then(d => setName(d?.name ?? null)).catch(() => {});
+  }, [token]);
+  return (
+    <div className="fixed top-0 inset-x-0 z-[70] bg-black text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 1rem)' }}>
+      <span className="font-display text-xs uppercase tracking-widest">
+        {name ? `${name} invited you to Otro` : 'You were invited to Otro'}
+      </span>
+      <a href={`monohabits://invite/${token}`} className="font-display text-xs uppercase tracking-widest bg-white text-black px-3 py-2">
+        Open in the app
+      </a>
+      <span className="w-full font-serif italic text-white/70 text-sm">Or log in below to accept on the web.</span>
+    </div>
+  );
+};
+
 // --- Main App ---
 
 export default function App() {
@@ -1749,6 +1770,12 @@ export default function App() {
   const [paletteId, setPaletteId] = useState(() => localStorage.getItem('monohabit_palette') || 'traffic');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [pastHabits, setPastHabits] = useState<Habit[] | null>(null);
+  // Remember an invite token from /f/<token> until the user is logged in.
+  const [inviteToken] = useState<string | null>(() => {
+    const m = window.location.pathname.match(/^\/f\/([\w-]+)/);
+    if (m) localStorage.setItem('pending_invite', m[1]);
+    return localStorage.getItem('pending_invite');
+  });
   const [loadingPastHabits, setLoadingPastHabits] = useState(false);
 
   useEffect(() => {
@@ -1810,6 +1837,23 @@ export default function App() {
     if (user) {
       fetchHabits();
     }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !inviteToken) return;
+    apiFetch('/api/friends/accept', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: inviteToken })
+    })
+      .then(r => r.json())
+      .then(d => {
+        localStorage.removeItem('pending_invite');
+        window.history.replaceState(null, '', '/');
+        if (d.friend) alert(`You and ${d.friend.name} are now friends. Open the Otro app to see each other's progress.`);
+        else if (d.error) alert(d.error);
+      })
+      .catch(() => {});
   }, [user]);
 
   const todayStr = format(new Date(), 'yyyy-MM-dd');
@@ -1977,7 +2021,12 @@ export default function App() {
   }
 
   if (!user) {
-    return <LoginScreen onLogin={fetchUser} />;
+    return (
+      <>
+        {inviteToken && <InviteBanner token={inviteToken} />}
+        <LoginScreen onLogin={fetchUser} />
+      </>
+    );
   }
 
   return (
