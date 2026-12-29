@@ -18,6 +18,13 @@
 			remoteGlobalIDString = B10000000000000000000020;
 			remoteInfo = MonoHabitsWidgetExtension;
 		};
+		B10000000000000000000047 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B10000000000000000000030 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B10000000000000000000010;
+			remoteInfo = MonoHabits;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -37,6 +44,7 @@
 /* Begin PBXFileReference section */
 		B10000000000000000000006 /* MonoHabits.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MonoHabits.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000007 /* MonoHabitsWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MonoHabitsWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000041 /* MonoHabitsUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MonoHabitsUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -53,6 +61,11 @@
 		B10000000000000000000005 /* MonoHabitsWidget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = MonoHabitsWidget;
+			sourceTree = "<group>";
+		};
+		B10000000000000000000040 /* MonoHabitsUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MonoHabitsUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -72,6 +85,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B10000000000000000000044 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -81,6 +101,7 @@
 				B10000000000000000000003 /* MonoHabits */,
 				B10000000000000000000004 /* Shared */,
 				B10000000000000000000005 /* MonoHabitsWidget */,
+				B10000000000000000000040 /* MonoHabitsUITests */,
 				B10000000000000000000002 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -90,6 +111,7 @@
 			children = (
 				B10000000000000000000006 /* MonoHabits.app */,
 				B10000000000000000000007 /* MonoHabitsWidgetExtension.appex */,
+				B10000000000000000000041 /* MonoHabitsUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -145,6 +167,29 @@
 			productReference = B10000000000000000000007 /* MonoHabitsWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		B10000000000000000000042 /* MonoHabitsUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000048 /* Build configuration list for PBXNativeTarget "MonoHabitsUITests" */;
+			buildPhases = (
+				B10000000000000000000043 /* Sources */,
+				B10000000000000000000044 /* Frameworks */,
+				B10000000000000000000045 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B10000000000000000000046 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B10000000000000000000040 /* MonoHabitsUITests */,
+			);
+			name = MonoHabitsUITests;
+			packageProductDependencies = (
+			);
+			productName = MonoHabitsUITests;
+			productReference = B10000000000000000000041 /* MonoHabitsUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -160,6 +205,10 @@
 					};
 					B10000000000000000000020 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					B10000000000000000000042 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = B10000000000000000000010;
 					};
 				};
 			};
@@ -181,6 +230,7 @@
 			targets = (
 				B10000000000000000000010 /* MonoHabits */,
 				B10000000000000000000020 /* MonoHabitsWidgetExtension */,
+				B10000000000000000000042 /* MonoHabitsUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -194,6 +244,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B10000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B10000000000000000000045 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -217,6 +274,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B10000000000000000000043 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -224,6 +288,11 @@
 			isa = PBXTargetDependency;
 			target = B10000000000000000000020 /* MonoHabitsWidgetExtension */;
 			targetProxy = B10000000000000000000017 /* PBXContainerItemProxy */;
+		};
+		B10000000000000000000046 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B10000000000000000000010 /* MonoHabits */;
+			targetProxy = B10000000000000000000047 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -397,6 +466,40 @@
 			};
 			name = Release;
 		};
+		B10000000000000000000049 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J5N9TMH745;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.daniellizardo.monohabits.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = MonoHabits;
+			};
+			name = Debug;
+		};
+		B1000000000000000000004A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J5N9TMH745;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.daniellizardo.monohabits.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = MonoHabits;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -423,6 +526,15 @@
 			buildConfigurations = (
 				B10000000000000000000038 /* Debug */,
 				B10000000000000000000039 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B10000000000000000000048 /* Build configuration list for PBXNativeTarget "MonoHabitsUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B10000000000000000000049 /* Debug */,
+				B1000000000000000000004A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

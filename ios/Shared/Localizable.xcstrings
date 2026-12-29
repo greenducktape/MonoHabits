@@ -1183,6 +1183,22 @@
         }
       }
     },
+    "Decrease": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menos"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "de": {
@@ -1915,6 +1931,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importando…"
+          }
+        }
+      }
+    },
+    "Increase": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más"
           }
         }
       }

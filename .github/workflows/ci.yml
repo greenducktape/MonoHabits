@@ -1,0 +1,47 @@
+# Runs on every push to main and on pull requests:
+#  • backend: unit + end-to-end API tests on a throwaway SQLite database
+#  • ios: builds the app and runs the UI tests against a local backend
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx vite build
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    needs: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Start local backend
+        run: |
+          mkdir -p "$RUNNER_TEMP/srv" && cd "$RUNNER_TEMP/srv"
+          nohup "$GITHUB_WORKSPACE/node_modules/.bin/tsx" "$GITHUB_WORKSPACE/server.ts" > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/health && break; sleep 2; done
+      - run: python3 ios/AppStore/seed_demo.py http://localhost:3000 demo@example.com demodemo1
+      - name: UI tests
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcodebuild test -project ios/MonoHabits.xcodeproj -scheme MonoHabits -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            | tail -40
+      - name: Backend log (on failure)
+        if: failure()
+        run: tail -60 "$RUNNER_TEMP/srv/server.log" || true

@@ -27,6 +27,7 @@ struct HabitValueSheet: View {
 
             HStack(spacing: 0) {
                 step("minus") { value = max(0, value - 1) }
+                    .accessibilityLabel("Decrease")
                 VStack(spacing: 2) {
                     Text("\(value)")
                         .font(.display(76)).tracking(-4).monospacedDigit()
@@ -36,6 +37,7 @@ struct HabitValueSheet: View {
                 }
                 .frame(maxWidth: .infinity)
                 step("plus") { value += 1 }
+                    .accessibilityLabel("Increase")
             }
 
             Slider(value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }), in: range, step: 1)

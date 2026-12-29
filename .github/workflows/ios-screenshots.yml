@@ -70,30 +70,52 @@ jobs:
             xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
           }
 
-          xcrun simctl ui "$UDID" appearance light
           shot warmup 15 -debug_tab today          # first launch logs in + caches
           mv "$OUT/warmup.png" "$RUNNER_TEMP/warmup.png"
-          shot 01-today 8 -debug_tab today
-          shot 02-widgets 8 -debug_widgets YES
-          shot 03-year 8 -debug_tab trends
-          shot 04-habit-stats 10 -debug_tab today -debug_stats_habit "$HID"
-          shot 05-wall 8 -debug_tab wall
-          xcrun simctl ui "$UDID" appearance dark
-          shot 06-today-dark 8 -debug_tab today
-
+          for lang in en de es; do
+            L="-AppleLanguages ($lang) -AppleLocale ${lang}_DE"
+            mkdir -p "$OUT/$lang"
+            xcrun simctl ui "$UDID" appearance light
+            shot $lang/01-today 8 -debug_tab today -AppleLanguages "($lang)"
+            shot $lang/02-widgets 8 -debug_widgets YES -AppleLanguages "($lang)"
+            shot $lang/03-year 8 -debug_tab trends -AppleLanguages "($lang)"
+            shot $lang/04-habit-stats 10 -debug_tab today -debug_stats_habit "$HID" -AppleLanguages "($lang)"
+            shot $lang/05-wall 8 -debug_tab wall -AppleLanguages "($lang)"
+            xcrun simctl ui "$UDID" appearance dark
+            shot $lang/06-today-dark 8 -debug_tab today -AppleLanguages "($lang)"
+          done
+          xcrun simctl ui "$UDID" appearance light
+          # 6.1"/6.3" copies (App Store "medium display" slot)
+          for f in "$OUT"/*/*.png; do d="$(dirname "$f")/6.3-inch"; mkdir -p "$d"; sips -z 2622 1206 "$f" --out "$d/$(basename "$f")" >/dev/null; done
           # Fail loudly instead of uploading six loading screens.
-          python3 - "$OUT/01-today.png" <<'PY'
+          python3 - "$OUT/en/01-today.png" <<'PY'
           import os, sys
           size = os.path.getsize(sys.argv[1])
           print("01-today.png bytes:", size)
           sys.exit(0 if size > 200_000 else "screenshot looks empty (app stuck loading?)")
           PY
-          for f in "$OUT"/*.png; do echo "$(basename "$f"): $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
+          for f in "$OUT"/*/*.png; do echo "$(basename "$f"): $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
+
+      - name: Record preview video (UI test tour)
+        continue-on-error: true
+        run: |
+          command -v ffmpeg >/dev/null || brew install ffmpeg >/dev/null
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force "$RUNNER_TEMP/tour-raw.mp4" &
+          REC=$!
+          sleep 2
+          TEST_RUNNER_PREVIEW_TOUR=1 xcodebuild test -project ios/MonoHabits.xcodeproj -scheme MonoHabits -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -only-testing:MonoHabitsUITests/PreviewTour \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= | tail -5
+          kill -INT $REC; sleep 3
+          # App Store preview: 886×1920, 30 fps, ≤30 s, with a (silent) audio track
+          ffmpeg -y -i "$RUNNER_TEMP/tour-raw.mp4" -f lavfi -i anullsrc=r=44100:cl=stereo -t 29 \
+            -vf "scale=886:1920:force_original_aspect_ratio=decrease,pad=886:1920:(ow-iw)/2:(oh-ih)/2:color=0xF4F3EF,fps=30" \
+            -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$RUNNER_TEMP/shots/preview-886x1920.mp4"
 
       - uses: actions/upload-artifact@v4
         with:
           name: app-store-screenshots
-          path: ${{ runner.temp }}/shots/*.png
+          path: ${{ runner.temp }}/shots/
           if-no-files-found: error
 
       - name: Backend log (on failure)

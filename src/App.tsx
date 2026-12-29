@@ -858,7 +858,7 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
                 onSave(title, frequency, {
                   kind,
                   goal: counted ? Math.max(kind === 'avoid' ? 0 : 1, goal) : null,
-                  unit: counted && unit.trim() ? unit.trim().slice(0, 20) : null,
+                  unit: counted ? (unit.trim() ? unit.trim().slice(0, 20) : 'times') : null,
                 });
                 setTitle('');
                 onClose();

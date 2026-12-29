@@ -45,6 +45,7 @@ struct HabitEditorSheet: View {
                     .tint(Brand.ink)
                     .lineLimit(1...3)
                     .focused($focus, equals: .title)
+                    .accessibilityIdentifier("habitTitle")
                     .submitLabel(.done)
                     .onChange(of: title) { _, new in
                         if new.contains("\n") { title = new.replacingOccurrences(of: "\n", with: ""); focus = nil }
@@ -303,7 +304,8 @@ struct HabitEditorSheet: View {
             frequency: Schedule.frequency(for: days.isEmpty ? nil : days),
             kind: kind.rawValue,
             goal: counted ? goal : nil,
-            unit: counted && !u.isEmpty ? u : nil
+            // A counted habit always has a unit, so it stays a number habit even at goal 1.
+            unit: counted ? (u.isEmpty ? String(localized: "times") : u) : nil
         )
         let c = Calendar.current.dateComponents([.hour, .minute], from: remindAt)
         let minute: Int? = remind ? (c.hour ?? 8) * 60 + (c.minute ?? 0) : nil

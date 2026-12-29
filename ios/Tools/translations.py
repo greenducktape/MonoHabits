@@ -273,3 +273,7 @@ T.update({
  "Apple Health": ("Apple Health", "Apple Salud"),
  "Off": ("Aus", "No"),
 })
+T.update({
+ "Decrease": ("Weniger", "Menos"),
+ "Increase": ("Mehr", "Más"),
+})

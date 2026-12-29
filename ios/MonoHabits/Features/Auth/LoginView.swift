@@ -154,6 +154,7 @@ struct LoginView: View {
             }
         }
         .focused($focus, equals: field)
+        .accessibilityIdentifier("field-\(field)")
         .font(.sans(19, weight: .medium))
         .foregroundStyle(Brand.ink)
         .tint(accent)
