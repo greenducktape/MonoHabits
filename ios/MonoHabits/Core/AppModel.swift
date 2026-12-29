@@ -213,7 +213,16 @@ final class AppModel {
         Task {
             do {
                 let res = try await api.setValue(id: habit.id, date: date, value: v)
+                PendingChanges.clear(habitID: habit.id, date: date)
                 if date == selectedKey { mutate(habit.id, status: res.status, value: res.value) }
+            } catch let e as APIError where e.isOffline {
+                // Keep it on screen; sync when back online (setting an amount is idempotent).
+                PendingChanges.record(habitID: habit.id, date: date, status: next.status, value: v)
+                pendingCount = PendingChanges.all.count
+                if !shownOfflineNotice {
+                    shownOfflineNotice = true
+                    show(String(localized: "Offline. Ticks will sync later."))
+                }
             } catch {
                 if date == selectedKey { replace(habit) }
                 handle(error)
@@ -286,17 +295,20 @@ final class AppModel {
         persistSnapshot()
     }
 
-    func addHabit(_ fields: APIClient.HabitFields) async {
+    @discardableResult
+    func addHabit(_ fields: APIClient.HabitFields) async -> Int? {
         var f = fields
         f.title = String(f.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
-        guard !f.title.isEmpty else { return }
+        guard !f.title.isEmpty else { return nil }
         do {
             let id = try await api.createHabit(f)
             habits.insert(Habit(id: id, title: f.title, frequency: f.frequency,
                                 kind: HabitKind(rawValue: f.kind) ?? .build, goal: f.goal, unit: f.unit), at: 0)
             persistSnapshot()
+            return id
         } catch {
             handle(error)
+            return nil
         }
     }
 
@@ -385,7 +397,9 @@ final class AppModel {
         SnapshotStore.save(DaySnapshot(date: selectedKey, habits: habits))
         if isViewingToday {
             WidgetCenter.shared.reloadAllTimelines()
-            Reminders.reschedule(remaining: dueCount - completedCount, total: dueCount)
+            Reminders.reschedule(remaining: dueCount - completedCount, total: dueCount,
+                                 streak: StatsSummary(stats).currentStreak)
+            Reminders.rescheduleHabits(habits)
         }
     }
 
@@ -507,8 +521,18 @@ final class AppModel {
     }
 
     /// monohabits://today, monohabits://invite/<token>, https://…/f/<token>
+    /// Set by a widget deep link; Today opens the right sheet for this habit.
+    var openHabitID: Int?
+
     func handle(url: URL) {
         if url.host == "today" { jump(to: Date()); return }
+        // monohabits://habit/<id> from the widget: open that habit on Today.
+        if url.host == "habit", let id = url.pathComponents.last.flatMap(Int.init) {
+            jump(to: Date())
+            openHabitID = id
+            NotificationCenter.default.post(name: .showTodayTab, object: nil)
+            return
+        }
         let parts = url.pathComponents.filter { $0 != "/" }
         var token: String?
         if url.scheme == "monohabits", url.host == "invite" { token = parts.first }

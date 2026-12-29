@@ -68,9 +68,20 @@ struct TodayHabitsView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Brand.ink).frame(height: 1) }
     }
 
-    /// One lane: name + accent bar that fills when done. Tapping toggles (no app launch).
+    /// One lane. Plain habits toggle right in the widget; avoid and numeric habits
+    /// open the app on that habit (a stray tap must not log a slip or a wrong amount).
+    @ViewBuilder
     private func row(_ habit: Habit) -> some View {
-        Button(intent: ToggleHabitIntent(habitID: habit.id, date: entry.snapshot?.date ?? Day.todayKey)) {
+        if habit.kind == .avoid || habit.isNumeric {
+            Link(destination: URL(string: "monohabits://habit/\(habit.id)")!) { rowContent(habit) }
+        } else {
+            Button(intent: ToggleHabitIntent(habitID: habit.id, date: entry.snapshot?.date ?? Day.todayKey)) { rowContent(habit) }
+                .buttonStyle(.plain)
+                .disabled(habit.isSkipped)
+        }
+    }
+
+    private func rowContent(_ habit: Habit) -> some View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(habit.title)
@@ -95,9 +106,6 @@ struct TodayHabitsView: View {
                 .frame(height: 3)
             }
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(habit.isSkipped)
     }
 
     private func message(_ text: String) -> some View {

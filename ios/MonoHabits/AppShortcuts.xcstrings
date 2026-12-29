@@ -1,0 +1,54 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Complete ${habit} in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${habit} in ${applicationName} erledigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completar ${habit} en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Mark ${habit} done in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${habit} in ${applicationName} abhaken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar ${habit} como hecho en ${applicationName}"
+          }
+        }
+      }
+    },
+    "Log ${habit} in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${habit} in ${applicationName} eintragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrar ${habit} en ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

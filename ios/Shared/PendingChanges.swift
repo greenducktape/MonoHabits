@@ -8,6 +8,8 @@ enum PendingChanges {
         let habitID: Int
         let date: String
         let status: HabitStatus? // nil = cleared
+        /// Numeric habits: the amount to set (idempotent, sent as-is).
+        var value: Int? = nil
     }
 
     private static let key = "pending_changes"
@@ -19,9 +21,9 @@ enum PendingChanges {
 
     static var isEmpty: Bool { all.isEmpty }
 
-    static func record(habitID: Int, date: String, status: HabitStatus?) {
+    static func record(habitID: Int, date: String, status: HabitStatus?, value: Int? = nil) {
         var list = all.filter { !($0.habitID == habitID && $0.date == date) }
-        list.append(Change(habitID: habitID, date: date, status: status))
+        list.append(Change(habitID: habitID, date: date, status: status, value: value))
         all = list
     }
 
@@ -40,6 +42,7 @@ enum PendingChanges {
             guard let p = pending.first(where: { $0.habitID == h.id }) else { return h }
             var c = h
             c.status = p.status
+            if let v = p.value { c.value = v == 0 ? nil : v }
             return c
         }
     }
@@ -73,6 +76,10 @@ enum PendingChanges {
     }
 
     private static func apply(_ c: Change, from current: HabitStatus?, api: APIClient) async throws {
+        if let v = c.value {
+            _ = try await api.setValue(id: c.habitID, date: c.date, value: v)
+            return
+        }
         switch (current, c.status) {
         case (let a, let b) where a == b: return
         // toggle: nil→completed, skipped→completed, completed→nil

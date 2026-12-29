@@ -247,6 +247,24 @@ final class APIClient {
         try await fire("PUT", "api/habits/\(id)", body: fields)
     }
 
+    struct HistoryEntry: Decodable {
+        let date: String
+        let status: String?
+        let value: Int?
+        enum CodingKeys: String, CodingKey { case date, status, value }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            date = String(((try? c.decode(String.self, forKey: .date)) ?? "").prefix(10))
+            status = try? c.decodeIfPresent(String.self, forKey: .status)
+            value = c.flexIntIfPresent(.value)
+        }
+    }
+
+    /// One habit's full history (by id, so habits sharing a name never mix).
+    func habitHistory(id: Int) async throws -> [HistoryEntry] {
+        try await call("GET", "api/habits/\(id)/history")
+    }
+
     /// Numeric habits: set the amount logged for a day.
     func setValue(id: Int, date: String, value: Int) async throws -> StatusResponse {
         struct Body: Encodable { let date: String; let value: Int }

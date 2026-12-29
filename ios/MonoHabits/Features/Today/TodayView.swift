@@ -98,6 +98,11 @@ struct TodayView: View {
             }
         }
         .sheet(isPresented: $showCalendar) { calendarSheet }
+        .task(id: "\(model.openHabitID ?? 0)-\(model.habits.count)") {
+            guard let id = model.openHabitID, let h = model.habits.first(where: { $0.id == id }) else { return }
+            model.openHabitID = nil
+            sheet = h.isNumeric ? .value(h) : .actions(h)
+        }
         #if DEBUG
         .task {
             let id = UserDefaults.standard.integer(forKey: "debug_stats_habit")
@@ -259,16 +264,49 @@ struct TodayView: View {
     }
 
     private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(model.isViewingToday ? "No habits yet." : "Nothing tracked.")
                 .font(.display(28)).tracking(-1)
-            Text(model.isViewingToday ? "Tap + to add your first lane." : "No records for this day.")
-                .font(.sans(16)).foregroundStyle(Brand.muted)
+            if model.isViewingToday { starters }
         }
         .foregroundStyle(Brand.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 40)
+        .padding(.vertical, 30)
         .rule(Brand.ink)
+    }
+
+    /// First run: one tap adds a sensible starter habit.
+    private var starters: some View {
+        let ideas: [APIClient.HabitFields] = [
+            .init(title: String(localized: "Read"), goal: 10, unit: String(localized: "pages")),
+            .init(title: String(localized: "Workout"), frequency: "weekly:1,3,5"),
+            .init(title: String(localized: "Water"), goal: 8, unit: String(localized: "glasses")),
+            .init(title: String(localized: "Walk"), goal: 10000, unit: String(localized: "steps")),
+            .init(title: String(localized: "Smoking"), kind: HabitKind.avoid.rawValue),
+        ]
+        return VStack(spacing: 0) {
+            ForEach(ideas.indices, id: \.self) { i in
+                let idea = ideas[i]
+                Button {
+                    Task { await model.addHabit(idea) }
+                } label: {
+                    HStack {
+                        if idea.kind == HabitKind.avoid.rawValue {
+                            Image(systemName: "nosign").font(.system(size: 13)).foregroundStyle(Brand.muted)
+                        }
+                        Text(verbatim: idea.title).font(.sans(17))
+                        Spacer()
+                        if let g = idea.goal { Text(verbatim: "\(g) \(idea.unit ?? "")").font(.mono(9)).foregroundStyle(Brand.muted) }
+                        Image(systemName: "plus").font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundStyle(Brand.ink)
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(DimPressStyle())
+                .rule()
+            }
+        }
     }
 
     private var addButton: some View {

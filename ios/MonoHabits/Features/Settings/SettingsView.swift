@@ -219,7 +219,8 @@ struct SettingsView: View {
 
     private func applyReminders() {
         if model.isViewingToday {
-            Reminders.reschedule(remaining: model.dueCount - model.completedCount, total: model.dueCount)
+            Reminders.reschedule(remaining: model.dueCount - model.completedCount, total: model.dueCount,
+                                 streak: StatsSummary(model.stats).currentStreak)
         } else {
             Reminders.reschedule()
         }

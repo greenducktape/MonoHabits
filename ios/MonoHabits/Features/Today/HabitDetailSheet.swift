@@ -20,6 +20,18 @@ enum HabitHistory {
         cache = (Date(), map)
         return map
     }
+
+    /// One habit's days. Uses the per-habit endpoint; falls back to the export on older servers.
+    static func days(for habit: Habit) async throws -> [String: HabitStatus] {
+        do {
+            let entries = try await APIClient.shared.habitHistory(id: habit.id)
+            var out: [String: HabitStatus] = [:]
+            for e in entries { if let s = e.status.flatMap(HabitStatus.init(rawValue:)) { out[e.date] = s } }
+            return out
+        } catch let e as APIError where e.status == 404 {
+            return try await load()[habit.title] ?? [:]
+        }
+    }
 }
 
 struct HabitStats {
@@ -154,8 +166,7 @@ struct HabitDetailSheet: View {
         .presentationBackground(Brand.paper)
         .task {
             do {
-                let all = try await HabitHistory.load()
-                stats = HabitStats(days: all[habit.title] ?? [:], kind: habit.kind)
+                stats = HabitStats(days: try await HabitHistory.days(for: habit), kind: habit.kind)
             } catch let e {
                 error = e.localizedDescription
             }

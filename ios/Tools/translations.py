@@ -258,3 +258,11 @@ T.update({
  "glasses": ("Gläser", "vasos"),
  "steps": ("Schritte", "pasos"),
 })
+T.update({
+ "Streak at risk: %lld days": ("Serie in Gefahr: %lld Tage", "Racha en peligro: %lld días"),
+ "One habit keeps it going.": ("Eine Gewohnheit reicht, um sie zu halten.", "Un hábito basta para mantenerla."),
+ "Stay clean today.": ("Bleib heute sauber.", "Mantente limpio hoy."),
+ "Goal: %lld %@": ("Ziel: %lld %@", "Meta: %lld %@"),
+ "Time for it.": ("Zeit dafür.", "Es la hora."),
+ "Reminder": ("Erinnerung", "Recordatorio"),
+})

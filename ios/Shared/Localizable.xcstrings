@@ -1711,6 +1711,22 @@
         }
       }
     },
+    "Goal: %lld %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziel: %lld %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meta: %lld %@"
+          }
+        }
+      }
+    },
     "Habit": {
       "localizations": {
         "de": {
@@ -2303,22 +2319,6 @@
         }
       }
     },
-    "No records for this day.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Einträge an diesem Tag."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin registros este día."
-          }
-        }
-      }
-    },
     "Not done": {
       "localizations": {
         "de": {
@@ -2427,6 +2427,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sin conexión. Se sincronizará después."
+          }
+        }
+      }
+    },
+    "One habit keeps it going.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Gewohnheit reicht, um sie zu halten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un hábito basta para mantenerla."
           }
         }
       }
@@ -3279,6 +3295,22 @@
         }
       }
     },
+    "Stay clean today.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleib heute sauber."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantente limpio hoy."
+          }
+        }
+      }
+    },
     "Streak": {
       "localizations": {
         "de": {
@@ -3291,6 +3323,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Racha"
+          }
+        }
+      }
+    },
+    "Streak at risk: %lld days": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serie in Gefahr: %lld Tage"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Racha en peligro: %lld días"
           }
         }
       }
@@ -3359,22 +3407,6 @@
         }
       }
     },
-    "Tap + to add your first lane.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tippe auf +, um deine erste Bahn anzulegen."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca + para crear tu primera calle."
-          }
-        }
-      }
-    },
     "The current goal shows on Today.": {
       "localizations": {
         "de": {
@@ -3419,6 +3451,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hora"
+          }
+        }
+      }
+    },
+    "Time for it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeit dafür."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es la hora."
           }
         }
       }

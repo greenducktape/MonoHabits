@@ -16,6 +16,8 @@ struct HabitEditorSheet: View {
     /// Empty = every day. Otherwise ISO weekdays (1 = Mon).
     @State private var days: Set<Int> = []
     @State private var saving = false
+    @State private var remind = false
+    @State private var remindAt = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: Date()) ?? Date()
     @FocusState private var focus: Field?
 
     enum Field { case title, unit }
@@ -55,6 +57,7 @@ struct HabitEditorSheet: View {
                 kindPicker
                 countSection
                 schedulePicker
+                reminderSection
             }
             .padding(22)
             .padding(.top, 6)
@@ -185,6 +188,24 @@ struct HabitEditorSheet: View {
         }
     }
 
+    private var reminderSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Toggle(isOn: $remind.animation(.snappy)) {
+                Text("Reminder").font(.sans(16, weight: .heavy)).foregroundStyle(Brand.ink)
+            }
+            .tint(model.palette.accentColor)
+            if remind {
+                DatePicker("", selection: $remindAt, displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .padding(.top, 8)
+            }
+        }
+        .onChange(of: remind) { _, on in
+            guard on else { return }
+            Task { if !(await Reminders.requestPermission()) { remind = false } }
+        }
+    }
+
     private var suggestions: some View {
         let ideas: [(String, Int, String)] = kind == .avoid
             ? [(String(localized: "Smoking"), 0, ""), (String(localized: "Fast food"), 0, ""), (String(localized: "Alcohol"), 0, ""),
@@ -239,6 +260,10 @@ struct HabitEditorSheet: View {
             goal = habit.goal
             unit = habit.unit ?? ""
             days = habit.scheduledDays ?? []
+            if let m = Reminders.habitMinute(habit.id) {
+                remind = true
+                remindAt = Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? remindAt
+            }
         } else {
             focus = .title
         }
@@ -255,8 +280,15 @@ struct HabitEditorSheet: View {
             goal: counted ? goal : nil,
             unit: counted && !u.isEmpty ? u : nil
         )
+        let c = Calendar.current.dateComponents([.hour, .minute], from: remindAt)
+        let minute: Int? = remind ? (c.hour ?? 8) * 60 + (c.minute ?? 0) : nil
         Task {
-            if let habit { await model.update(habit, fields: fields) } else { await model.addHabit(fields) }
+            let id: Int?
+            if let habit { await model.update(habit, fields: fields); id = habit.id } else { id = await model.addHabit(fields) }
+            if let id {
+                Reminders.setHabitMinute(id, minute)
+                Reminders.rescheduleHabits(model.habits)
+            }
             saving = false
             dismiss()
         }
