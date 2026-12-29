@@ -65,13 +65,18 @@ final class AppModel {
 
     // MARK: - Lifecycle
 
+    #if DEBUG
+    private var debugLoginTried = false
+    #endif
+
     func start() {
         guard phase == .launching else { return }
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "debug_signed_out") { SecureStore.clearAll(); phase = .signedOut; return }
         // Launch arguments for screenshots/testing: -debug_email x -debug_password y
         if let e = UserDefaults.standard.string(forKey: "debug_email"),
-           let p = UserDefaults.standard.string(forKey: "debug_password"), !api.hasSession {
+           let p = UserDefaults.standard.string(forKey: "debug_password"), !api.hasSession, !debugLoginTried {
+            debugLoginTried = true // once: never loop if login or session storage fails
             Task {
                 try? await api.login(email: e, password: p)
                 phase = .launching

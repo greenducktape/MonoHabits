@@ -16,18 +16,23 @@ enum SecureStore {
         case password = "auth_password"
     }
 
+    /// Fallback for this process if the Keychain is unavailable (e.g. unsigned
+    /// simulator builds), so a session still works until the app quits.
+    private static var memory: [Key: String] = [:]
+
     static func get(_ key: Key) -> String? {
         if let v = read(key, group: AppGroup.id) { return v }
-        return read(key, group: nil)
+        return read(key, group: nil) ?? memory[key]
     }
 
     static func set(_ value: String?, for key: Key) {
         delete(key, group: AppGroup.id)
         delete(key, group: nil)
+        memory[key] = nil
         guard let value else { return }
         if !write(value, key: key, group: AppGroup.id) {
             // Shared access group unavailable (e.g. unsigned simulator build).
-            _ = write(value, key: key, group: nil)
+            if !write(value, key: key, group: nil) { memory[key] = value }
         }
     }
 

@@ -48,7 +48,8 @@ jobs:
         run: |
           xcodebuild -project ios/MonoHabits.xcodeproj -scheme MonoHabits -configuration Debug \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGNING_ALLOWED=NO build | tail -5
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            build | tail -5
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/MonoHabits.app"
 
       - name: Take screenshots
@@ -71,7 +72,7 @@ jobs:
 
           xcrun simctl ui "$UDID" appearance light
           shot warmup 15 -debug_tab today          # first launch logs in + caches
-          rm "$OUT/warmup.png"
+          mv "$OUT/warmup.png" "$RUNNER_TEMP/warmup.png"
           shot 01-today 8 -debug_tab today
           shot 02-widgets 8 -debug_widgets YES
           shot 03-year 8 -debug_tab trends
@@ -80,6 +81,13 @@ jobs:
           xcrun simctl ui "$UDID" appearance dark
           shot 06-today-dark 8 -debug_tab today
 
+          # Fail loudly instead of uploading six loading screens.
+          python3 - "$OUT/01-today.png" <<'PY'
+          import os, sys
+          size = os.path.getsize(sys.argv[1])
+          print("01-today.png bytes:", size)
+          sys.exit(0 if size > 200_000 else "screenshot looks empty (app stuck loading?)")
+          PY
           for f in "$OUT"/*.png; do echo "$(basename "$f"): $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
 
       - uses: actions/upload-artifact@v4
