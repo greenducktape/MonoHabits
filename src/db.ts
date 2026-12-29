@@ -103,6 +103,11 @@ class SQLiteAdapter {
       `ALTER TABLE habits ADD COLUMN sort_order INTEGER DEFAULT 0`,
       `ALTER TABLE users ADD COLUMN reset_code_hash TEXT`,
       `ALTER TABLE users ADD COLUMN reset_code_expires TEXT`,
+      `ALTER TABLE habits ADD COLUMN kind TEXT DEFAULT 'build'`,
+      `ALTER TABLE habits ADD COLUMN goal INTEGER`,
+      `ALTER TABLE habits ADD COLUMN unit TEXT`,
+      `ALTER TABLE habits ADD COLUMN revived_at TEXT`,
+      `ALTER TABLE completions ADD COLUMN value INTEGER`,
     ];
     for (const sql of migrations) { try { this.db.exec(sql); } catch (e) {} }
     try {
@@ -257,6 +262,11 @@ class PostgresAdapter {
           BEGIN ALTER TABLE habits ADD COLUMN sort_order INTEGER DEFAULT 0; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE users ADD COLUMN reset_code_hash TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE users ADD COLUMN reset_code_expires TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE habits ADD COLUMN kind TEXT DEFAULT 'build'; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE habits ADD COLUMN goal INTEGER; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE habits ADD COLUMN unit TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE habits ADD COLUMN revived_at TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE completions ADD COLUMN value INTEGER; EXCEPTION WHEN duplicate_column THEN NULL; END;
         END $$;
         UPDATE habits SET archived_at = (SELECT MAX(date) FROM completions WHERE habit_id = habits.id) WHERE archived = 1 AND archived_at IS NULL;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);

@@ -6,6 +6,10 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import { getDb } from './db.js';
+import {
+  summarizeDays, lifetimes, outcome, inactiveHabitIds, statusForValue, goalOf, kindOf,
+  type HabitRow, type RecordRow,
+} from './habitLogic.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -71,19 +75,16 @@ const normalizeFrequency = (raw: unknown): string => {
   return days.length === 7 ? 'daily' : `weekly:${days.join(',')}`;
 };
 
-// Whether a habit with this frequency is scheduled on a YYYY-MM-DD date.
-const isDueOn = (frequency: unknown, date: string): boolean => {
-  if (typeof frequency !== 'string' || !frequency.startsWith('weekly:')) return true;
-  const dow = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = Sun
-  const iso = dow === 0 ? 7 : dow;
-  return frequency.slice(7).split(',').map(Number).includes(iso);
+// Habit type and numeric goal from a request body.
+const normalizeKind = (raw: unknown) => (raw === 'avoid' ? 'avoid' : 'build');
+const normalizeGoal = (raw: unknown, kind: string): number | null => {
+  if (raw === null || raw === undefined || raw === '') return null; // default goal (1 / 0)
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return null;
+  return Math.min(Math.max(n, kind === 'avoid' ? 0 : 1), 100000);
 };
-
-// Weekly-scheduled habits per month, so unscheduled days can be taken out of
-// the month's denominator.
-const WEEKLY_HABITS_PER_MONTH_SQL = `SELECT DISTINCT SUBSTR(c.date, 1, 7) as month, c.habit_id, h.frequency
-  FROM completions c JOIN habits h ON c.habit_id = h.id
-  WHERE c.user_id = $1 AND h.frequency LIKE 'weekly:%'`;
+const normalizeUnit = (raw: unknown) =>
+  typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 20) : null;
 
 // Password-reset email via Resend (https://resend.com). Needs RESEND_API_KEY and
 // MAIL_FROM (e.g. "Otro <no-reply@lizardo.co>") in the server environment.
@@ -324,54 +325,69 @@ export const createApp = async () => {
     res.json({ status: 'ok' });
   });
 
-  // Active habits of a user with their status on a given date.
-  const habitsForDate = async (userId: number, rawDate: string | undefined, includeInactive: boolean) => {
-      const today = todayStr();
-      // Clients send their *local* date. Allow up to one day ahead of UTC so
-      // users east of UTC (e.g. Europe just after midnight) get their real "today".
-      const tomorrowUtc = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-      const targetDate = (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && rawDate <= tomorrowUtc)
-        ? rawDate
-        : today;
+  // All habits + records of a user (small per user; used for every day computation).
+  const loadUserData = async (userId: number) => {
+    const [h, r] = await Promise.all([
+      db.query('SELECT * FROM habits WHERE user_id = $1 ORDER BY sort_order ASC, created_at DESC', [userId]),
+      db.query('SELECT habit_id, date, status, value FROM completions WHERE user_id = $1', [userId]),
+    ]);
+    const records: RecordRow[] = r.rows.map((x: any) => ({
+      habit_id: Number(x.habit_id), date: String(x.date).slice(0, 10), status: x.status, value: x.value === null || x.value === undefined ? null : Number(x.value),
+    }));
+    return { habits: h.rows as HabitRow[] & any[], records };
+  };
 
-      // Run all 4 queries in parallel
-      const [habitsResult, maxDateResult, lastCompletionResult, completionsResult] = await Promise.all([
-        db.query('SELECT * FROM habits WHERE archived = 0 AND user_id = $1 ORDER BY sort_order ASC, created_at DESC', [userId]),
-        db.query('SELECT MAX(date) as max_date FROM completions WHERE user_id = $1', [userId]),
-        db.query('SELECT habit_id, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id', [userId]),
-        db.query('SELECT habit_id, status FROM completions WHERE date = $1 AND user_id = $2', [targetDate, userId]),
-      ]);
+  // Habits quiet for 30+ days are archived (they show up under Archived in Settings).
+  const autoArchiveInactive = async (userId: number, habits: any[], records: RecordRow[]) => {
+    const ids = inactiveHabitIds(habits, records);
+    for (const id of ids) {
+      const last = records.filter(r => r.habit_id === id).map(r => r.date).sort().pop() ?? todayStr();
+      await db.query('UPDATE habits SET archived = 1, archived_at = $1 WHERE id = $2 AND user_id = $3', [last, id, userId]);
+      const h = habits.find(x => Number(x.id) === id);
+      if (h) { h.archived = 1; h.archived_at = last; }
+    }
+  };
 
-      const maxDateStr = maxDateResult.rows[0]?.max_date;
-      const lastCompletionMap = new Map(lastCompletionResult.rows.map((r: any) => [r.habit_id, r.last_date]));
-      const completionsMap = new Map(completionsResult.rows.map((c: any) => [c.habit_id, c.status || 'completed']));
+  // Habits of a user on a date, each with its record and whether it counts that day.
+  // Same rules as the heatmap (see habitLogic.ts), so Today and Trends always agree.
+  const habitsForDate = async (userId: number, rawDate: string | undefined, _includeInactive = false) => {
+    const today = todayStr();
+    // Clients send their *local* date. Allow up to one day ahead of UTC so
+    // users east of UTC (e.g. Europe just after midnight) get their real "today".
+    const tomorrowUtc = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const targetDate = (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) && rawDate <= tomorrowUtc)
+      ? rawDate
+      : today;
 
-      let thresholdDateStr: string | null = null;
-      if (maxDateStr) {
-        const d = new Date(maxDateStr);
-        d.setDate(d.getDate() - 30);
-        thresholdDateStr = d.toISOString().split('T')[0];
-      }
+    const { habits, records } = await loadUserData(userId);
+    await autoArchiveInactive(userId, habits, records);
+    const lt = lifetimes(habits, records);
+    const dayRecs = new Map(records.filter(r => r.date === targetDate).map(r => [r.habit_id, r]));
 
-      // Habits untouched for 30+ days (relative to the latest activity) are
-      // "inactive". By default they're hidden; ?include_inactive=1 returns them
-      // flagged so clients can offer them instead of losing them silently.
-      const isActive = (h: any) => {
-        if (!thresholdDateStr) return true;
-        const lastDate = lastCompletionMap.get(h.id);
-        if (!lastDate) return true;
-        return lastDate >= thresholdDateStr;
-      };
-      const habits = habitsResult.rows
-        .filter((h: any) => includeInactive || isActive(h))
-        .map((h: any) => ({
+    return habits
+      .filter((h: any) => {
+        const archived = Number(h.archived) === 1;
+        if (!archived) return true;
+        // Archived habits still appear on past days they were alive (history stays editable).
+        const l = lt.get(Number(h.id));
+        return targetDate < today && !!l && (!l.start || l.start <= targetDate) && (!!l.end && targetDate <= l.end);
+      })
+      .map((h: any) => {
+        const rec = dayRecs.get(Number(h.id));
+        const o = outcome(h, rec, targetDate, lt.get(Number(h.id)));
+        const l = lt.get(Number(h.id));
+        return {
           ...h,
-          completed: completionsMap.get(h.id) === 'completed',
-          status: completionsMap.get(h.id) || null,
-          ...(includeInactive ? { inactive: !isActive(h) } : {}),
-        }));
-
-      return habits;
+          kind: kindOf(h),
+          goal: goalOf(h),
+          status: rec?.status ?? null,
+          completed: o === 'done',
+          value: rec?.value ?? null,
+          outcome: o,
+          // Created after this day and never logged before it: shown, but not counted.
+          started: !l?.start || l.start <= targetDate,
+        };
+      });
   };
 
   app.get('/api/habits', requireAuth, async (req: any, res) => {
@@ -394,8 +410,8 @@ export const createApp = async () => {
   app.post('/api/habits/:id/restore', requireAuth, async (req: any, res) => {
     const { id } = req.params;
     await db.query(
-      `UPDATE habits SET archived = 0, archived_at = NULL WHERE id = $1 AND user_id = $2`,
-      [id, req.user.id]
+      `UPDATE habits SET archived = 0, archived_at = NULL, revived_at = $3 WHERE id = $1 AND user_id = $2`,
+      [id, req.user.id, todayStr()]
     );
     res.json({ success: true });
   });
@@ -403,6 +419,9 @@ export const createApp = async () => {
   app.post('/api/habits', requireAuth, async (req: any, res) => {
     const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
     const frequency = normalizeFrequency(req.body.frequency);
+    const kind = normalizeKind(req.body.kind);
+    const goal = normalizeGoal(req.body.goal, kind);
+    const unit = normalizeUnit(req.body.unit);
     if (!title) return res.status(400).json({ error: 'Title is required' });
     if (title.length > 100) return res.status(400).json({ error: 'Title must be 100 characters or less' });
 
@@ -411,12 +430,12 @@ export const createApp = async () => {
       const minResult = await db.query('SELECT MIN(sort_order) as min_order FROM habits WHERE user_id = $1', [req.user.id]);
       const sortOrder = Number(minResult.rows[0]?.min_order ?? 0) - 1;
       const result = await db.query(
-        'INSERT INTO habits (user_id, title, frequency, sort_order) VALUES ($1, $2, $3, $4) RETURNING id',
-        [req.user.id, title, frequency, sortOrder]
+        'INSERT INTO habits (user_id, title, frequency, sort_order, kind, goal, unit) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
+        [req.user.id, title, frequency, sortOrder, kind, goal, unit]
       );
 
       const newId = result.lastInsertRowid || result.rows[0]?.id;
-      res.json({ id: newId, title, frequency, completed: false });
+      res.json({ id: newId, title, frequency, kind, goal: goalOf({ kind, goal }), unit, completed: false });
     } catch (error) {
       console.error('Database error during habit creation:', error);
       res.status(500).json({ error: 'Internal server error' });
@@ -450,11 +469,33 @@ export const createApp = async () => {
     if (!title) return res.status(400).json({ error: 'Title is required' });
     if (title.length > 100) return res.status(400).json({ error: 'Title must be 100 characters or less' });
 
-    await db.query(
-      'UPDATE habits SET title = $1, frequency = COALESCE($2, frequency) WHERE id = $3 AND user_id = $4',
-      [title, frequency, id, req.user.id]
-    );
-    res.json({ success: true });
+    try {
+      const cur = (await db.query('SELECT * FROM habits WHERE id = $1 AND user_id = $2', [id, req.user.id])).rows[0];
+      if (!cur) return res.status(404).json({ error: 'Habit not found' });
+      // Omitted fields keep their current value.
+      const kind = req.body.kind === undefined ? kindOf(cur) : normalizeKind(req.body.kind);
+      const goal = req.body.goal === undefined ? (cur.goal ?? null) : normalizeGoal(req.body.goal, kind);
+      const unit = req.body.unit === undefined ? (cur.unit ?? null) : normalizeUnit(req.body.unit);
+      await db.query(
+        'UPDATE habits SET title = $1, frequency = COALESCE($2, frequency), kind = $3, goal = $4, unit = $5 WHERE id = $6 AND user_id = $7',
+        [title, frequency, kind, goal, unit, id, req.user.id]
+      );
+      // A new goal or type changes which logged values count as done.
+      if (kind !== kindOf(cur) || goal !== (cur.goal ?? null)) {
+        const recs = await db.query(
+          "SELECT id, value, status FROM completions WHERE habit_id = $1 AND user_id = $2 AND status <> 'skipped'", [id, req.user.id]);
+        for (const r of recs.rows) {
+          const v = r.value === null || r.value === undefined ? (r.status === 'completed' || r.status === 'slipped' ? 1 : 0) : Number(r.value);
+          const st = statusForValue({ kind, goal }, v);
+          if (st === null) await db.query('DELETE FROM completions WHERE id = $1', [r.id]);
+          else if (st !== r.status) await db.query('UPDATE completions SET status = $1 WHERE id = $2', [st, r.id]);
+        }
+      }
+      res.json({ success: true });
+    } catch (err) {
+      console.error('PUT /api/habits/:id error:', err);
+      res.status(500).json({ error: 'Failed to update habit' });
+    }
   });
 
   app.delete('/api/habits/:id', requireAuth, async (req: any, res) => {
@@ -503,171 +544,88 @@ export const createApp = async () => {
     res.json({ status: 'skipped', completed: false });
   });
 
+  // Shared write: set (or clear) one habit's record for a day.
+  const writeRecord = async (userId: number, habitId: string | number, date: string, status: string | null, value: number | null) => {
+    const existing = (await db.query(
+      'SELECT id FROM completions WHERE habit_id = $1 AND date = $2 AND user_id = $3', [habitId, date, userId])).rows[0];
+    if (status === null) {
+      if (existing) await db.query('DELETE FROM completions WHERE id = $1 AND user_id = $2', [existing.id, userId]);
+    } else if (existing) {
+      await db.query('UPDATE completions SET status = $1, value = $2 WHERE id = $3 AND user_id = $4', [status, value, existing.id, userId]);
+    } else {
+      await db.query('INSERT INTO completions (habit_id, user_id, date, status, value) VALUES ($1, $2, $3, $4, $5)', [habitId, userId, date, status, value]);
+    }
+  };
+
+  const validDate = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : todayStr());
+
+  // Tap: build habit → done / not done (numeric: jumps to the goal); avoid habit → slip / clean.
   app.post('/api/habits/:id/toggle', requireAuth, async (req: any, res) => {
     const { id } = req.params;
-    const { date } = req.body;
-    const targetDate = date || todayStr();
-
-    const habitResult = await db.query(
-      'SELECT id FROM habits WHERE id = $1 AND user_id = $2',
-      [id, req.user.id]
-    );
-    if (habitResult.rows.length === 0) return res.status(404).json({ error: 'Habit not found' });
-
-    const checkResult = await db.query(
-      'SELECT id, status FROM completions WHERE habit_id = $1 AND date = $2 AND user_id = $3',
-      [id, targetDate, req.user.id]
-    );
-    const existing = checkResult.rows[0];
-
-    if (existing) {
-      if (existing.status === 'completed') {
-        await db.query('DELETE FROM completions WHERE id = $1 AND user_id = $2', [existing.id, req.user.id]);
-        return res.json({ completed: false, status: null });
+    const targetDate = validDate(req.body?.date);
+    try {
+      const habit = (await db.query('SELECT * FROM habits WHERE id = $1 AND user_id = $2', [id, req.user.id])).rows[0];
+      if (!habit) return res.status(404).json({ error: 'Habit not found' });
+      const existing = (await db.query(
+        'SELECT status, value FROM completions WHERE habit_id = $1 AND date = $2 AND user_id = $3', [id, targetDate, req.user.id])).rows[0];
+      let status: string | null, value: number | null;
+      if (kindOf(habit) === 'avoid') {
+        const slipped = existing?.status === 'slipped';
+        status = slipped ? null : 'slipped';
+        value = slipped ? null : goalOf(habit) + 1;
       } else {
-        await db.query(
-          'UPDATE completions SET status = $1 WHERE id = $2 AND user_id = $3',
-          ['completed', existing.id, req.user.id]
-        );
-        return res.json({ completed: true, status: 'completed' });
+        const done = existing?.status === 'completed';
+        status = done ? null : 'completed';
+        value = done ? null : (habit.goal ? goalOf(habit) : null);
       }
+      await writeRecord(req.user.id, id, targetDate, status, value);
+      res.json({ status, value, completed: kindOf(habit) === 'avoid' ? status !== 'slipped' : status === 'completed' });
+    } catch (err) {
+      console.error('Toggle error:', err);
+      res.status(500).json({ error: 'Failed to update habit' });
     }
+  });
 
-    await db.query(
-      'INSERT INTO completions (habit_id, user_id, date, status) VALUES ($1, $2, $3, $4)',
-      [id, req.user.id, targetDate, 'completed']
-    );
-    res.json({ completed: true, status: 'completed' });
+  // Numeric habits: set the logged amount for a day (pages, glasses, times…).
+  app.post('/api/habits/:id/value', requireAuth, async (req: any, res) => {
+    const { id } = req.params;
+    const targetDate = validDate(req.body?.date);
+    const raw = Number(req.body?.value);
+    if (!Number.isFinite(raw) || raw < 0 || raw > 1000000) return res.status(400).json({ error: 'Invalid value' });
+    const value = Math.round(raw);
+    try {
+      const habit = (await db.query('SELECT * FROM habits WHERE id = $1 AND user_id = $2', [id, req.user.id])).rows[0];
+      if (!habit) return res.status(404).json({ error: 'Habit not found' });
+      const status = value === 0 && kindOf(habit) === 'avoid' ? null : statusForValue(habit, value);
+      await writeRecord(req.user.id, id, targetDate, status, status === null ? null : value);
+      res.json({ status, value: status === null ? null : value, completed: kindOf(habit) === 'avoid' ? status !== 'slipped' : status === 'completed' });
+    } catch (err) {
+      console.error('Value error:', err);
+      res.status(500).json({ error: 'Failed to update habit' });
+    }
   });
 
   // Stats for any user (own Trends screen and friends' views).
   const buildStats = async (userId: number) => {
-    // Run all independent queries in parallel
-    const [heatmapResult, habitsResult, lastCompletionResult, aggregatesResult, habitsPerMonthResult, weeklyResult] = await Promise.all([
-      // Per-day completed count (heatmap data)
-      db.query(
-        `SELECT date,
-           CAST(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS INTEGER) as count,
-           CAST(COUNT(*) AS INTEGER) as total
-         FROM completions WHERE user_id = $1 GROUP BY date`,
-        [userId]
-      ),
-      // Non-archived habits (for current-month fallback denominator)
-      db.query(
-        'SELECT id, created_at FROM habits WHERE user_id = $1 AND archived = 0',
-        [userId]
-      ),
-      // Last completion date per habit (for active habit detection)
-      db.query(
-        'SELECT habit_id, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id',
-        [userId]
-      ),
-      // Aggregate stats in one query instead of three
-      db.query(
-        `SELECT
-           MAX(date) as max_date,
-           CAST(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS INTEGER) as total_completed,
-           CAST(COUNT(*) AS INTEGER) as total_records
-         FROM completions WHERE user_id = $1`,
-        [userId]
-      ),
-      // Distinct habits tracked per calendar month — used as the denominator.
-      // This is the ground truth: if 7 habits appeared in March, the denominator
-      // for every March day is 7, regardless of what's archived or created when.
-      db.query(
-        `SELECT SUBSTR(date, 1, 7) as month, COUNT(DISTINCT habit_id) as count
-         FROM completions WHERE user_id = $1 GROUP BY SUBSTR(date, 1, 7)`,
-        [userId]
-      ),
-      db.query(WEEKLY_HABITS_PER_MONTH_SQL, [userId]),
-    ]);
+    const { habits, records } = await loadUserData(userId);
+    const days = summarizeDays(habits, records);
+    const due = days.reduce((a, d) => a + d.total, 0);
+    const done = days.reduce((a, d) => a + d.count, 0);
 
-    const agg = aggregatesResult.rows[0] || {};
-    const maxDateStr: string | null = agg.max_date || null;
-    const totalCompleted = parseInt(agg.total_completed || '0');
-    const totalRecords = parseInt(agg.total_records || '0');
-    const lastCompletionMap = new Map(lastCompletionResult.rows.map((r: any) => [r.habit_id, r.last_date]));
-
-    let thresholdDateStr: string | null = null;
-    if (maxDateStr) {
-      const d = new Date(maxDateStr);
-      d.setDate(d.getDate() - 30);
-      thresholdDateStr = d.toISOString().split('T')[0];
-    }
-
-    const activeHabitsCount = habitsResult.rows.filter((h: any) => {
-      if (h.archived) return false;
-      if (!thresholdDateStr) return true;
-      const lastDate = lastCompletionMap.get(h.id);
-      if (!lastDate) return true;
-      return lastDate >= thresholdDateStr;
-    }).length;
-
-    // Fix heatmap denominator: total for a day = habits that existed on that date.
-    // The completions table only records habits you explicitly touched, so using
-    // COUNT(*) from completions gives total=completed on days you only marked some
-    // habits, making every day look like 100%.
-    // Build month → distinct-habit-count map from actual completions data.
-    // Ground truth: if 7 habits appeared in March completions, denominator = 7
-    // for every March day. Never falls back to the habits table count.
-    const monthCountMap = new Map<string, number>(
-      habitsPerMonthResult.rows.map((r: any) => [String(r.month), Number(r.count)])
-    );
-
-    // Fallback for months with zero completions (e.g. brand-new user)
-    const activeHabitCount = habitsResult.rows.length || 1;
-
-    // month → frequencies of weekly-scheduled habits tracked that month
-    const weeklyByMonth = new Map<string, string[]>();
-    for (const r of weeklyResult.rows) {
-      const m = String(r.month);
-      weeklyByMonth.set(m, [...(weeklyByMonth.get(m) ?? []), String(r.frequency)]);
-    }
-
-    const heatmapWithTotal = heatmapResult.rows.map((row: any) => {
-      const date = String(row.date);
-      const month = date.slice(0, 7);
-      const count = Number(row.count);
-      // Same month rule as before, minus weekly habits not scheduled on this weekday.
-      const notDue = (weeklyByMonth.get(month) ?? []).filter(f => !isDueOn(f, date)).length;
-      const total = Math.max((monthCountMap.get(month) || activeHabitCount) - notDue, count, 1);
-      return { date: row.date, count, total };
-    });
-
-    const completionRate = totalRecords > 0 ? Math.round((totalCompleted / totalRecords) * 100) : 0;
-
-    // Calculate current streak (only days with at least one completed habit)
-    const datesWithCompletions = heatmapResult.rows
-      .filter((r: any) => parseInt(r.count) > 0)
-      .map((r: any) => r.date).sort().reverse();
+    // Current streak: consecutive days (ending today or yesterday) with ≥1 done habit.
+    const active = new Set(days.filter(d => d.count > 0).map(d => d.date));
+    const shift = (d: string, n: number) => new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+    let cursor = todayStr();
+    if (!active.has(cursor)) cursor = shift(cursor, -1);
     let currentStreak = 0;
-
-    const now = new Date();
-    const todayDateStr = now.toISOString().split('T')[0];
-    const yesterday = new Date(now);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayDateStr = yesterday.toISOString().split('T')[0];
-
-    let checkDate = new Date(now);
-    let checkDateStr = todayDateStr;
-
-    if (!datesWithCompletions.includes(todayDateStr) && datesWithCompletions.includes(yesterdayDateStr)) {
-      checkDate = new Date(yesterday);
-      checkDateStr = yesterdayDateStr;
-    }
-
-    while (datesWithCompletions.includes(checkDateStr)) {
-      currentStreak++;
-      checkDate.setDate(checkDate.getDate() - 1);
-      checkDateStr = checkDate.toISOString().split('T')[0];
-    }
+    while (active.has(cursor)) { currentStreak++; cursor = shift(cursor, -1); }
 
     return {
-      heatmap: heatmapWithTotal,
-      totalHabits: activeHabitsCount,
+      heatmap: days,
+      totalHabits: habits.filter((h: any) => Number(h.archived) !== 1).length,
       activeHabitsPerMonth: [],
-      completionRate,
-      currentStreak
+      completionRate: due > 0 ? Math.round((done / due) * 100) : 0,
+      currentStreak,
     };
   };
 
@@ -689,7 +647,7 @@ export const createApp = async () => {
   app.get('/api/export', requireAuth, async (req: any, res) => {
     try {
       const result = await db.query(
-        `SELECT h.title, c.date, c.status
+        `SELECT h.title, c.date, c.status, c.value
          FROM completions c
          JOIN habits h ON c.habit_id = h.id
          WHERE c.user_id = $1
@@ -698,10 +656,10 @@ export const createApp = async () => {
       );
 
       const today = new Date().toISOString().slice(0, 10);
-      const lines = ['Habit Title,Date,Status'];
+      const lines = ['Habit Title,Date,Status,Value'];
       for (const row of result.rows) {
         const title = String(row.title).replace(/"/g, '""');
-        lines.push(`"${title}",${row.date},${row.status}`);
+        lines.push(`"${title}",${row.date},${row.status},${row.value ?? ''}`);
       }
 
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -893,32 +851,21 @@ export const createApp = async () => {
       return res.status(400).json({ error: 'Invalid date format' });
     }
     try {
-      const month = date.slice(0, 7);
-      const [dayResult, monthCountResult, weeklyResult] = await Promise.all([
-        // Only habits actually logged on this date
-        db.query(
-          `SELECT h.title, c.status
-           FROM completions c JOIN habits h ON c.habit_id = h.id
-           WHERE c.date = $1 AND c.user_id = $2
-           ORDER BY c.status DESC, h.title ASC`,
-          [date, req.user.id]
-        ),
-        // How many distinct habits were tracked in this calendar month
-        db.query(
-          `SELECT COUNT(DISTINCT habit_id) as count FROM completions
-           WHERE user_id = $1 AND SUBSTR(date, 1, 7) = $2`,
-          [req.user.id, month]
-        ),
-        db.query(WEEKLY_HABITS_PER_MONTH_SQL, [req.user.id]),
-      ]);
-      const monthTotal = Number(monthCountResult.rows[0]?.count || 0);
-      const notDue = weeklyResult.rows.filter((r: any) => String(r.month) === month && !isDueOn(r.frequency, date)).length;
-      const done = dayResult.rows.filter((r: any) => r.status === 'completed').length;
+      const habits = await habitsForDate(req.user.id, date);
+      const counted = habits.filter((h: any) => h.outcome === 'done' || h.outcome === 'missed' || h.outcome === 'skipped');
+      const order = { done: 0, missed: 1, skipped: 2 } as Record<string, number>;
+      counted.sort((a: any, b: any) => order[a.outcome] - order[b.outcome] || String(a.title).localeCompare(String(b.title)));
+      const done = counted.filter((h: any) => h.outcome === 'done').length;
+      const total = counted.filter((h: any) => h.outcome !== 'skipped').length;
       res.json({
-        completions: dayResult.rows,
-        monthTotal,
-        // Denominator for this specific day (excludes habits not scheduled that weekday).
-        dayTotal: Math.max(monthTotal - notDue, done),
+        // status kept for older clients: completed | skipped | missed | slipped
+        completions: counted.map((h: any) => ({
+          title: h.title, kind: h.kind, value: h.value, goal: h.goal, unit: h.unit ?? null, outcome: h.outcome,
+          status: h.outcome === 'done' ? 'completed' : h.outcome === 'skipped' ? 'skipped' : (h.kind === 'avoid' ? 'slipped' : 'missed'),
+        })),
+        monthTotal: total,
+        dayTotal: total,
+        done,
       });
     } catch (err) {
       console.error('GET /api/completions/:date error:', err);
@@ -984,7 +931,7 @@ export const createApp = async () => {
         [req.user.id]);
       const friends = await Promise.all(r.rows.map(async (u: any) => {
         const [stats, habits] = await Promise.all([buildStats(u.id), habitsForDate(u.id, date, false)]);
-        const due = habits.filter((h: any) => isDueOn(h.frequency, date) && h.status !== 'skipped');
+        const due = habits.filter((h: any) => h.outcome === 'done' || h.outcome === 'missed');
         const last7 = Array.from({ length: 7 }, (_, k) => {
           const d = new Date(new Date(`${date}T00:00:00Z`).getTime() - (6 - k) * 86400000).toISOString().slice(0, 10);
           const day = stats.heatmap.find((x: any) => String(x.date) === d);
@@ -992,7 +939,7 @@ export const createApp = async () => {
         });
         return {
           id: Number(u.id), name: displayName(u),
-          today: { done: due.filter((h: any) => h.status === 'completed').length, total: due.length },
+          today: { done: due.filter((h: any) => h.outcome === 'done').length, total: due.length },
           currentStreak: stats.currentStreak, completionRate: stats.completionRate, last7,
         };
       }));
@@ -1014,7 +961,8 @@ export const createApp = async () => {
         buildStats(friendId), habitsForDate(friendId, date, false)]);
       res.json({
         id: friendId, name: displayName(u.rows[0]), stats,
-        habits: habits.map((h: any) => ({ id: h.id, title: h.title, frequency: h.frequency, status: h.status })),
+        habits: habits.map((h: any) => ({ id: h.id, title: h.title, frequency: h.frequency, status: h.status,
+          kind: h.kind, goal: h.goal, unit: h.unit ?? null, value: h.value, outcome: h.outcome, started: h.started })),
       });
     } catch (err) {
       console.error('GET /api/friends/:id error:', err);
