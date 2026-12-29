@@ -22,16 +22,7 @@ struct WallView: View {
                         .font(.sans(15)).foregroundStyle(Brand.muted)
                         .padding(.top, 4)
 
-                    HStack {
-                        Text("POS").frame(width: 34, alignment: .leading)
-                        Text("MILESTONE")
-                        Spacer()
-                        Text("STATUS")
-                    }
-                    .font(.mono(9))
-                    .foregroundStyle(Brand.muted)
-                    .padding(.top, 26).padding(.bottom, 8)
-                    .rule(Brand.ink)
+                    Color.clear.frame(height: 18).rule(Brand.ink)
 
                     ForEach(Array(model.milestones.enumerated()), id: \.element.id) { i, m in
                         row(m, pos: i + 1)
@@ -78,9 +69,11 @@ struct WallView: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(active ? "ON TRACK" : m.status == .completed ? "FINISHED" : "DNS")
-                .font(.mono(10, weight: active ? .bold : .regular))
+            // Icons instead of words: ● current · ✓ finished · ○ not started
+            Image(systemName: active ? "largecircle.fill.circle" : m.status == .completed ? "checkmark" : "circle")
+                .font(.system(size: 13, weight: m.status == .completed ? .bold : .light))
                 .foregroundStyle(active ? model.palette.accentColor : m.status == .completed ? Brand.ink : Brand.muted)
+                .accessibilityLabel(active ? Text("Current") : m.status == .completed ? Text("Finished") : Text("Not started"))
         }
         .padding(.vertical, active ? 18 : 14)
         .rule()

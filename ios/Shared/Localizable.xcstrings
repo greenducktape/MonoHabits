@@ -1039,22 +1039,6 @@
         }
       }
     },
-    "DNS": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DNS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DNS"
-          }
-        }
-      }
-    },
     "DONE": {
       "localizations": {
         "de": {
@@ -1547,22 +1531,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exportar CSV"
-          }
-        }
-      }
-    },
-    "FINISHED": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GESCHAFFT"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LOGRADA"
           }
         }
       }
@@ -2063,22 +2031,6 @@
         }
       }
     },
-    "MILESTONE": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "MEILENSTEIN"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "META"
-          }
-        }
-      }
-    },
     "Marks a habit as done for today.": {
       "localizations": {
         "de": {
@@ -2383,22 +2335,6 @@
         }
       }
     },
-    "Not logged": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht erfasst"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin registrar"
-          }
-        }
-      }
-    },
     "Not now": {
       "localizations": {
         "de": {
@@ -2479,22 +2415,6 @@
         }
       }
     },
-    "ON TRACK": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AUF KURS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EN CURSO"
-          }
-        }
-      }
-    },
     "Offline. Ticks will sync later.": {
       "localizations": {
         "de": {
@@ -2571,22 +2491,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "DÍA PASADO"
-          }
-        }
-      }
-    },
-    "POS": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "POS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "POS"
           }
         }
       }
@@ -3019,22 +2923,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "SALTAR"
-          }
-        }
-      }
-    },
-    "STATUS": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "STATUS"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ESTADO"
           }
         }
       }

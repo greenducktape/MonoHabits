@@ -7,6 +7,7 @@ enum Day {
     static var calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.firstWeekday = 2 // Monday, like the web app
+        c.minimumDaysInFirstWeek = 4 // ISO 8601 week numbers (Dec 29, 2026 = W53)
         c.locale = Locale(identifier: "en_US_POSIX")
         return c
     }()

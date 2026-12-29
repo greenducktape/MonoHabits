@@ -96,6 +96,7 @@ struct HabitStats {
 struct HabitDetailSheet: View {
     let habit: Habit
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
     @State private var stats: HabitStats?
     @State private var error: String?
 
@@ -103,61 +104,54 @@ struct HabitDetailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Eyebrow(text: "Habit")
-                    Text(habit.title).font(.serif(30)).lineLimit(2)
+            HStack(alignment: .firstTextBaseline) {
+                if habit.kind == .avoid {
+                    Image(systemName: "nosign").font(.system(size: 18, weight: .semibold)).foregroundStyle(Brand.muted)
                 }
+                Text(habit.title).font(.display(30)).tracking(-1.2).lineLimit(2)
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 20, weight: .heavy)).foregroundStyle(Brand.ink)
+                    Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(Brand.ink)
                 }
                 .accessibilityLabel("Close")
             }
-            .padding(20)
-            .overlay(alignment: .bottom) { Rectangle().frame(height: Brand.border) }
+            .foregroundStyle(Brand.ink)
+            .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 14)
+            .rule(Brand.ink)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 22) {
                     if let stats {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)], spacing: 0) {
                             StatTile(label: habit.kind == .avoid ? "Clean" : "Streak", value: "\(stats.currentStreak)", unit: "days")
                             StatTile(label: "Best", value: "\(stats.bestStreak)", unit: "days")
                             StatTile(label: habit.kind == .avoid ? "Slips" : "Done", value: "\(stats.completed)", unit: "total")
                             StatTile(label: habit.kind == .avoid ? "Clean days" : "Rate", value: "\(stats.rate)%", unit: "")
                         }
-                        .padding(.trailing, 4)
 
                         VStack(alignment: .leading, spacing: 10) {
                             Eyebrow(text: "Last \(weeks) weeks")
                             grid(stats)
-                            HStack(spacing: 12) {
-                                key(Brand.habitColor(habit.id), "Done")
-                                key(Color(hex: 0xB8BCC4), "Skipped")
-                                key(Brand.empty, "Not logged")
-                            }
                         }
-                        .padding(16)
-                        .brutalCard()
-                        .padding(.trailing, 4)
 
                         if let first = stats.firstDay {
                             Text("Since \(Day.format(first, "d MMM yyyy"))")
-                                .font(.serif(16))
-                                .foregroundStyle(Brand.ink.opacity(0.55))
+                                .font(.mono(10))
+                                .foregroundStyle(Brand.muted)
                         }
                     } else if let error {
-                        Text(error).font(.serif(18)).padding(.vertical, 40)
+                        Text(error).font(.sans(16)).foregroundStyle(Brand.muted).padding(.vertical, 40)
                     } else {
                         PulsingLabel().frame(maxWidth: .infinity).padding(.vertical, 60)
                     }
                 }
-                .padding(20)
+                .padding(22)
             }
         }
         .background(Brand.paper)
         .presentationDetents([.large])
         .presentationCornerRadius(0)
+        .presentationBackground(Brand.paper)
         .task {
             do {
                 let all = try await HabitHistory.load()
@@ -165,6 +159,21 @@ struct HabitDetailSheet: View {
             } catch let e {
                 error = e.localizedDescription
             }
+        }
+    }
+
+    /// Colour of one day: build → done/partial/skipped; avoid → slip in red, clean days lightly tinted.
+    private func color(_ status: HabitStatus?, day: Date, first: Date?) -> Color {
+        if day > Date() { return .clear }
+        let accent = model.palette.accentColor
+        switch status {
+        case .completed: return habit.kind == .avoid ? accent.opacity(0.35) : accent
+        case .partial: return accent.opacity(0.4)
+        case .skipped: return Brand.skippedStrong
+        case .slipped: return Brand.red
+        case nil:
+            if habit.kind == .avoid, let first, day >= first { return accent.opacity(0.35) }
+            return Brand.empty
         }
     }
 
@@ -176,22 +185,14 @@ struct HabitDetailSheet: View {
                 VStack(spacing: 3) {
                     ForEach(0..<7, id: \.self) { d in
                         let day = Day.add(w * 7 + d, to: start)
-                        let status = stats.days[Day.key(day)]
                         Rectangle()
-                            .fill(day > Date() ? .clear : status == .completed ? Brand.habitColor(habit.id)
-                                  : status == .skipped ? Color(hex: 0xB8BCC4) : Brand.empty)
+                            .fill(color(stats.days[Day.key(day)], day: day, first: stats.firstDay))
                             .aspectRatio(1, contentMode: .fit)
                             .overlay(Rectangle().strokeBorder(Day.isToday(day) ? Brand.ink : .clear, lineWidth: 1.5))
                     }
                 }
             }
         }
-    }
-
-    private func key(_ c: Color, _ label: LocalizedStringKey) -> some View {
-        HStack(spacing: 4) {
-            Rectangle().fill(c).frame(width: 10, height: 10).overlay(Rectangle().strokeBorder(Brand.ink.opacity(0.2), lineWidth: 1))
-            Text(label).font(.display(8)).textCase(.uppercase).foregroundStyle(Brand.ink.opacity(0.5))
-        }
+        .accessibilityHidden(true)
     }
 }
