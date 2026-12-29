@@ -16,6 +16,7 @@ struct HabitEditorSheet: View {
     /// Empty = every day. Otherwise ISO weekdays (1 = Mon).
     @State private var days: Set<Int> = []
     @State private var saving = false
+    @State private var health: HealthSync.Metric?
     @State private var remind = false
     @State private var remindAt = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: Date()) ?? Date()
     @FocusState private var focus: Field?
@@ -143,6 +144,7 @@ struct HabitEditorSheet: View {
                     }
                 }
                 Text(goalHint).font(.mono(9)).foregroundStyle(Brand.muted)
+                if kind == .build && HealthSync.isAvailable { healthPicker }
             }
         }
     }
@@ -186,6 +188,28 @@ struct HabitEditorSheet: View {
             }
             .sensoryFeedback(.selection, trigger: days)
         }
+    }
+
+    private var healthPicker: some View {
+        HStack {
+            Image(systemName: "heart.fill").foregroundStyle(Brand.red).font(.system(size: 12))
+            Text("Apple Health").font(.sans(15)).foregroundStyle(Brand.ink)
+            Spacer()
+            Menu {
+                Button("Off") { health = nil }
+                ForEach(HealthSync.Metric.allCases) { m in
+                    Button(m.label) {
+                        health = m
+                        if unit.isEmpty { unit = m.defaultUnit }
+                        Task { _ = await HealthSync.requestAccess(m) }
+                    }
+                }
+            } label: {
+                Text(verbatim: health?.label ?? String(localized: "Off"))
+                    .font(.mono(11, weight: .bold)).foregroundStyle(model.palette.accentColor)
+            }
+        }
+        .padding(.top, 4)
     }
 
     private var reminderSection: some View {
@@ -260,6 +284,7 @@ struct HabitEditorSheet: View {
             goal = habit.goal
             unit = habit.unit ?? ""
             days = habit.scheduledDays ?? []
+            health = HealthSync.metric(for: habit.id)
             if let m = Reminders.habitMinute(habit.id) {
                 remind = true
                 remindAt = Calendar.current.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: Date()) ?? remindAt
@@ -286,9 +311,11 @@ struct HabitEditorSheet: View {
             let id: Int?
             if let habit { await model.update(habit, fields: fields); id = habit.id } else { id = await model.addHabit(fields) }
             if let id {
+                HealthSync.setMetric(counted && kind == .build ? health : nil, for: id)
                 Reminders.setHabitMinute(id, minute)
                 Reminders.rescheduleHabits(model.habits)
             }
+            await model.syncHealth()
             saving = false
             dismiss()
         }

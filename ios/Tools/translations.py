@@ -266,3 +266,10 @@ T.update({
  "Time for it.": ("Zeit dafür.", "Es la hora."),
  "Reminder": ("Erinnerung", "Recordatorio"),
 })
+T.update({
+ "Steps": ("Schritte", "Pasos"),
+ "Exercise minutes": ("Trainingsminuten", "Minutos de ejercicio"),
+ "Mindful minutes": ("Achtsamkeitsminuten", "Minutos de atención plena"),
+ "Apple Health": ("Apple Health", "Apple Salud"),
+ "Off": ("Aus", "No"),
+})

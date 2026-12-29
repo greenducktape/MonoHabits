@@ -163,6 +163,7 @@ final class AppModel {
             let fresh = try await api.habits(on: key)
             guard key == selectedKey else { return } // user moved on to another day
             habits = applyLocalOrder(PendingChanges.overlay(fresh, date: key))
+            if key == Day.todayKey { Task { await syncHealth() } }
             persistSnapshot()
             if key == Day.todayKey { MonoHabitShortcuts.updateAppShortcutParameters() }
         } catch {
@@ -284,6 +285,17 @@ final class AppModel {
         h.value = status == nil ? nil : value
         if status != nil { h.started = true } // logging a day makes the habit count from then on
         replace(h)
+    }
+
+    /// Linked habits take today's value from Apple Health (only ever raising it,
+    /// so a manual entry isn't overwritten by a partial Health total).
+    func syncHealth() async {
+        guard isViewingToday else { return }
+        for h in habits where h.isNumeric && h.kind == .build {
+            guard let metric = HealthSync.metric(for: h.id),
+                  let v = await HealthSync.todayValue(metric), v > (h.value ?? 0) else { continue }
+            if let current = habits.first(where: { $0.id == h.id }), isViewingToday { setValue(current, v) }
+        }
     }
 
     /// Swap in a changed habit and refresh everything that depends on it.
