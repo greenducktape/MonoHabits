@@ -254,3 +254,7 @@ T.update({
  "Not started": ("Nicht begonnen", "Sin empezar"),
  "Stats": ("Statistik", "Estadísticas"),
 })
+T.update({
+ "glasses": ("Gläser", "vasos"),
+ "steps": ("Schritte", "pasos"),
+})

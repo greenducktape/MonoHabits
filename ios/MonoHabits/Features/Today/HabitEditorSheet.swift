@@ -186,19 +186,22 @@ struct HabitEditorSheet: View {
     }
 
     private var suggestions: some View {
-        let ideas: [(LocalizedStringKey, HabitKind, Int, String)] = kind == .avoid
-            ? [("Smoking", .avoid, 0, ""), ("Fast food", .avoid, 0, ""), ("Alcohol", .avoid, 0, ""), ("Social media", .avoid, 30, "min")]
-            : [("Read", .build, 10, "pages"), ("Workout", .build, 1, ""), ("Water", .build, 8, "glasses"), ("Pray", .build, 1, ""), ("Walk", .build, 10000, "steps")]
+        let ideas: [(String, Int, String)] = kind == .avoid
+            ? [(String(localized: "Smoking"), 0, ""), (String(localized: "Fast food"), 0, ""), (String(localized: "Alcohol"), 0, ""),
+               (String(localized: "Social media"), 30, "min")]
+            : [(String(localized: "Read"), 10, String(localized: "pages")), (String(localized: "Workout"), 1, ""),
+               (String(localized: "Water"), 8, String(localized: "glasses")), (String(localized: "Pray"), 1, ""),
+               (String(localized: "Walk"), 10000, String(localized: "steps"))]
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(Array(ideas.enumerated()), id: \.offset) { _, idea in
                     Button {
-                        title = idea.0.stringValue
-                        counted = !idea.3.isEmpty
-                        goal = counted ? idea.2 : (kind == .avoid ? 0 : 1)
-                        unit = idea.3
+                        title = idea.0
+                        counted = !idea.2.isEmpty
+                        goal = counted ? idea.1 : (kind == .avoid ? 0 : 1)
+                        unit = idea.2
                     } label: {
-                        Text(idea.0)
+                        Text(verbatim: idea.0)
                             .font(.sans(14))
                             .foregroundStyle(Brand.ink)
                             .padding(.horizontal, 10)
@@ -257,14 +260,5 @@ struct HabitEditorSheet: View {
             saving = false
             dismiss()
         }
-    }
-}
-
-private extension LocalizedStringKey {
-    /// The localized text of a key (for putting a suggestion into the text field).
-    var stringValue: String {
-        let mirror = Mirror(reflecting: self)
-        let key = mirror.children.first { $0.label == "key" }?.value as? String ?? ""
-        return NSLocalizedString(key, comment: "")
     }
 }

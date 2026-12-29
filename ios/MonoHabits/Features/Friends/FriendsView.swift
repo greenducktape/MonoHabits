@@ -151,8 +151,10 @@ struct FriendDetailView: View {
                         row("Completion", "\(d.stats.completionRate)%")
                         row("Perfect days", "\(summary.perfectDays)")
 
-                        let due = d.habits.filter { $0.isDue(on: Date()) }
-                        SectionTitle(text: "Today · \(due.filter(\.isCompleted).count)/\(due.filter { !$0.isSkipped }.count)").padding(.top, 26)
+                        // Same rule as Today: scheduled or logged; counted unless skipped / not started.
+                        let due = d.habits.filter { $0.started && ($0.isDue(on: Date()) || $0.status != nil) }
+                        let counted = d.habits.due(on: Date())
+                        SectionTitle(text: "Today · \(counted.filter(\.isCompleted).count)/\(counted.count)").padding(.top, 26)
                         ForEach(Array(due.enumerated()), id: \.element.id) { i, h in
                             HabitRow(habit: h, lane: i + 1, showSchedule: false) {}
                                 .allowsHitTesting(false)

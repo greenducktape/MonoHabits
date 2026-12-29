@@ -3935,6 +3935,22 @@
         }
       }
     },
+    "glasses": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gläser"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vasos"
+          }
+        }
+      }
+    },
     "habits done": {
       "localizations": {
         "de": {
@@ -3963,6 +3979,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "páginas"
+          }
+        }
+      }
+    },
+    "steps": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schritte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pasos"
           }
         }
       }
