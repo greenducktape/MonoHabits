@@ -8,9 +8,27 @@ CLI: python3 asc.py GET /v1/apps
 """
 from __future__ import annotations
 
-import base64, json, os, subprocess, sys, time, urllib.error, urllib.request
+import base64, json, os, ssl, subprocess, sys, time, urllib.error, urllib.request
 
 API = "https://api.appstoreconnect.apple.com"
+# python.org builds ship without CA certs; fall back to macOS's bundle.
+_SSL = ssl.create_default_context(cafile="/etc/ssl/cert.pem") if os.path.exists("/etc/ssl/cert.pem") else None
+
+
+def _load_config():
+    """Fill missing ASC_* env vars from ~/.appstoreconnect/config.env (KEY=value lines)."""
+    path = os.path.expanduser("~/.appstoreconnect/config.env")
+    if not os.path.exists(path):
+        return
+    for line in open(path):
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            if v.strip() and not os.environ.get(k.strip()):
+                os.environ[k.strip()] = v.strip()
+
+
+_load_config()
 
 
 def _b64(b: bytes) -> str:
@@ -58,7 +76,7 @@ def call(method: str, path: str, body=None, raw: bytes | None = None, headers=No
     for k, v in (headers or {}).items():
         req.add_header(k, v)
     try:
-        with urllib.request.urlopen(req) as r:
+        with urllib.request.urlopen(req, context=_SSL) as r:
             data = r.read()
             return r.status, (json.loads(data) if data else None)
     except urllib.error.HTTPError as e:
