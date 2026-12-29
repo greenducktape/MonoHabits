@@ -89,6 +89,11 @@ class SQLiteAdapter {
         user_id INTEGER NOT NULL UNIQUE,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS rate_limits (
+        key TEXT PRIMARY KEY,
+        count INTEGER NOT NULL,
+        reset_at BIGINT NOT NULL
+      );
     `);
 
     // Migrations — run each in its own try/catch since SQLite throws on duplicate columns
@@ -246,6 +251,11 @@ class PostgresAdapter {
           token TEXT PRIMARY KEY,
           user_id INTEGER NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS rate_limits (
+          key TEXT PRIMARY KEY,
+          count INTEGER NOT NULL,
+          reset_at BIGINT NOT NULL
         );
       `);
 

@@ -22,37 +22,70 @@ const JWT_SECRET = process.env.JWT_SECRET || 'super-secret-key-for-dev';
 // Date utility
 const todayStr = () => new Date().toISOString().split('T')[0];
 
-// Simple in-memory rate limiter
-const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
-const rateLimit = (maxRequests: number, windowMs: number) => (req: any, res: any, next: any) => {
-  const ip = (req.ip || req.socket?.remoteAddress || 'unknown') as string;
+// Set in createApp once the database is ready.
+let sharedDb: { query: (text: string, params?: any[]) => Promise<{ rows: any[] }> } | null = null;
+
+// Rate limiter shared by all server instances (Vercel runs many): counts live in the
+// database. Falls back to memory if the database is unavailable.
+const rateLimitMemory = new Map<string, { count: number; resetAt: number }>();
+const rateLimit = (maxRequests: number, windowMs: number) => async (req: any, res: any, next: any) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
   const key = `${req.path}:${ip}`;
   const now = Date.now();
-  const entry = rateLimitStore.get(key);
-  if (!entry || now > entry.resetAt) {
-    rateLimitStore.set(key, { count: 1, resetAt: now + windowMs });
-    return next();
+  let count = 1;
+  try {
+    if (!sharedDb) throw new Error('no db');
+    const row = (await sharedDb.query('SELECT count, reset_at FROM rate_limits WHERE key = $1', [key])).rows[0];
+    if (!row || now > Number(row.reset_at)) {
+      if (row) await sharedDb.query('UPDATE rate_limits SET count = 1, reset_at = $2 WHERE key = $1', [key, now + windowMs]);
+      else await sharedDb.query('INSERT INTO rate_limits (key, count, reset_at) VALUES ($1, 1, $2)', [key, now + windowMs]);
+    } else {
+      count = Number(row.count) + 1;
+      await sharedDb.query('UPDATE rate_limits SET count = $2 WHERE key = $1', [key, count]);
+    }
+  } catch {
+    const entry = rateLimitMemory.get(key);
+    if (!entry || now > entry.resetAt) rateLimitMemory.set(key, { count: 1, resetAt: now + windowMs });
+    else count = ++entry.count;
   }
-  entry.count++;
-  if (entry.count > maxRequests) {
+  if (count > maxRequests) {
     return res.status(429).json({ error: 'Too many requests, please try again later' });
   }
   next();
 };
 
+// Tokens of deleted accounts must stop working. Existence is cached briefly so
+// this costs at most one small query per user per minute and instance.
+const userSeen = new Map<number, number>();
+const userExists = async (id: number) => {
+  if (!sharedDb) return true;
+  const t = userSeen.get(id);
+  if (t && Date.now() - t < 60_000) return true;
+  const ok = (await sharedDb.query('SELECT 1 FROM users WHERE id = $1', [id])).rows.length > 0;
+  if (ok) userSeen.set(id, Date.now()); else userSeen.delete(id);
+  return ok;
+};
+
 // Middleware to authenticate user
-const requireAuth = (req: any, res: any, next: any) => {
+const requireAuth = async (req: any, res: any, next: any) => {
   let token = req.cookies.auth_token;
   if (!token && req.headers.authorization?.startsWith('Bearer ')) {
     token = req.headers.authorization.split(' ')[1];
   }
   if (!token) return res.status(401).json({ error: 'Unauthorized' });
+  let user: any;
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
-    next();
+    user = jwt.verify(token, JWT_SECRET);
   } catch {
-    res.status(401).json({ error: 'Invalid token' });
+    return res.status(401).json({ error: 'Invalid token' });
   }
+  try {
+    if (!(await userExists(Number(user.id)))) return res.status(401).json({ error: 'Account no longer exists' });
+  } catch {
+    // Database hiccup: don't lock people out; the route itself will fail if the DB is down.
+  }
+  req.user = user;
+  next();
 };
 
 const AUTH_COOKIE_OPTIONS = {
@@ -112,6 +145,7 @@ const VALID_MILESTONE_STATUSES = new Set(['locked', 'active', 'completed']);
 export const createApp = async () => {
   const app = express();
   const db = await getDb();
+  sharedDb = db;
 
   // Default is 100kb, too small for CSV imports of a year+ of history. Vercel caps bodies at 4.5 MB.
   app.use(express.json({ limit: '4mb' }));
@@ -306,6 +340,7 @@ export const createApp = async () => {
       await db.query('DELETE FROM completions WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM habits WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM users WHERE id = $1', [user.id]);
+      userSeen.delete(Number(user.id));
       res.clearCookie('auth_token', { secure: true, sameSite: 'lax', httpOnly: true });
       res.json({ success: true });
     } catch (err) {
@@ -359,10 +394,25 @@ export const createApp = async () => {
       ? rawDate
       : today;
 
-    const { habits, records } = await loadUserData(userId);
-    await autoArchiveInactive(userId, habits, records);
-    const lt = lifetimes(habits, records);
-    const dayRecs = new Map(records.filter(r => r.date === targetDate).map(r => [r.habit_id, r]));
+    // Only what's needed: each habit's first/last record (lifetime + inactivity) and this day's records.
+    // Avoids loading a user's whole history on the most frequent request.
+    const [h, span, day] = await Promise.all([
+      db.query('SELECT * FROM habits WHERE user_id = $1 ORDER BY sort_order ASC, created_at DESC', [userId]),
+      db.query('SELECT habit_id, MIN(date) as first_date, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id', [userId]),
+      db.query('SELECT habit_id, date, status, value FROM completions WHERE user_id = $1 AND date = $2', [userId, targetDate]),
+    ]);
+    const habits = h.rows as any[];
+    // First/last dates stand in for full history: lifetimes() and inactiveHabitIds() only use dates.
+    const spanRecords: RecordRow[] = span.rows.flatMap((r: any) => [
+      { habit_id: Number(r.habit_id), date: String(r.first_date).slice(0, 10), status: null },
+      { habit_id: Number(r.habit_id), date: String(r.last_date).slice(0, 10), status: null },
+    ]);
+    await autoArchiveInactive(userId, habits, spanRecords);
+    const lt = lifetimes(habits, spanRecords);
+    const dayRecs = new Map<number, RecordRow>(day.rows.map((r: any) => [Number(r.habit_id), {
+      habit_id: Number(r.habit_id), date: String(r.date).slice(0, 10), status: r.status,
+      value: r.value === null || r.value === undefined ? null : Number(r.value),
+    }]));
 
     return habits
       .filter((h: any) => {
@@ -439,6 +489,21 @@ export const createApp = async () => {
     } catch (error) {
       console.error('Database error during habit creation:', error);
       res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // One habit's full history (stats sheet), instead of downloading the whole export.
+  app.get('/api/habits/:id/history', requireAuth, async (req: any, res) => {
+    try {
+      const own = await db.query('SELECT id FROM habits WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+      if (own.rows.length === 0) return res.status(404).json({ error: 'Habit not found' });
+      const r = await db.query(
+        'SELECT date, status, value FROM completions WHERE habit_id = $1 AND user_id = $2 ORDER BY date',
+        [req.params.id, req.user.id]);
+      res.json(r.rows.map((x: any) => ({ date: String(x.date).slice(0, 10), status: x.status, value: x.value ?? null })));
+    } catch (err) {
+      console.error('History error:', err);
+      res.status(500).json({ error: 'Failed to load history' });
     }
   });
 

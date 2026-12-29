@@ -168,3 +168,30 @@ test('export includes values', async () => {
   assert.match(csv.split('\n')[0], /Habit Title,Date,Status,Value/);
   assert.ok(csv.includes(`"Read",${TUE},completed,25`));
 });
+
+test('per-habit history returns that habit only, and only your own', async () => {
+  const h = (await call('GET', `/api/habits/${ids.read}/history`)).body;
+  assert.ok(Array.isArray(h) && h.length >= 2);
+  assert.deepEqual(h.find((x: any) => x.date === TUE), { date: TUE, status: 'completed', value: 25 });
+  const other = await call('POST', '/api/auth/register', { email: 'other@example.com', password: 'password123' }, false);
+  const saved = token; token = other.body.token;
+  assert.equal((await call('GET', `/api/habits/${ids.read}/history`)).status, 404, "can't read someone else's habit");
+  token = saved;
+});
+
+test('a deleted account cannot use its old token', async () => {
+  const r = await call('POST', '/api/auth/register', { email: 'gone@example.com', password: 'password123' }, false);
+  const saved = token; token = r.body.token;
+  assert.equal((await call('GET', '/api/habits')).status, 200);
+  assert.equal((await call('DELETE', '/api/auth/account', { password: 'password123' })).status, 200);
+  assert.equal((await call('GET', '/api/habits')).status, 401);
+  token = saved;
+});
+
+test('login attempts are rate limited (shared store)', async () => {
+  let last = 0;
+  for (let i = 0; i < 12; i++) {
+    last = (await call('POST', '/api/auth/login', { email: 'nobody@example.com', password: 'wrong-password' }, false)).status;
+  }
+  assert.equal(last, 429);
+});
