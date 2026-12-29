@@ -55,6 +55,18 @@ const isDueOn = (habit: Habit, date: Date) => {
   const iso = date.getDay() === 0 ? 7 : date.getDay();
   return days.includes(iso);
 };
+// Same counting rules as the server and iOS app.
+const isNumeric = (h: Habit) => !!h.unit || (h.kind === 'avoid' ? (h.goal ?? 0) > 0 : (h.goal ?? 1) > 1);
+const isDone = (h: Habit) => h.kind === 'avoid' ? h.status !== 'slipped' && h.status !== 'skipped' : h.status === 'completed';
+const belongsTo = (h: Habit, date: Date) => h.started !== false && (isDueOn(h, date) || !!h.status);
+const countsOn = (h: Habit, date: Date) =>
+  h.started !== false && h.status !== 'skipped' &&
+  (isDueOn(h, date) || (h.kind === 'avoid' ? h.status === 'slipped' : !!h.status));
+const statusForValue = (h: Habit, v: number): Habit['status'] => {
+  if (h.kind === 'avoid') return v > (h.goal ?? 0) ? 'slipped' : v === 0 ? null : 'completed';
+  return v <= 0 ? null : v >= (h.goal ?? 1) ? 'completed' : 'partial';
+};
+
 const scheduleLabel = (frequency?: string) => {
   const days = scheduledDays(frequency);
   if (!days) return null;
@@ -697,7 +709,7 @@ const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete
         style={{ x }}
         className={cn(
           "habit-item px-4 py-4 md:px-6 md:py-5 flex flex-row items-center justify-between gap-3 cursor-pointer rounded-none relative z-10 min-h-[68px] md:min-h-0",
-          habit.completed ? cn("is-active", colorClass) : habit.status === 'skipped' ? "bg-gray-200" : "bg-white"
+          habit.status === 'slipped' ? "bg-bold-red" : habit.kind !== 'avoid' && habit.status === 'completed' ? cn("is-active", colorClass) : habit.status === 'skipped' ? "bg-gray-200" : "bg-white"
         )}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
@@ -707,9 +719,15 @@ const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete
       >
         <span className={cn(
           "text-lg leading-snug md:text-3xl font-serif italic transition-colors duration-300 flex-1",
-          habit.completed && colorClass !== 'bg-signal-yellow' ? "text-white" : habit.status === 'skipped' ? "text-gray-500 line-through" : "text-black"
+          habit.status === 'slipped' || (habit.kind !== 'avoid' && habit.status === 'completed' && colorClass !== 'bg-signal-yellow') ? "text-white" : habit.status === 'skipped' ? "text-gray-500 line-through" : "text-black"
         )}>
+          {habit.kind === 'avoid' && <span className="not-italic mr-1" aria-label="avoid">⃠</span>}
           {habit.title}
+          {isNumeric(habit) && (
+            <span className="block not-italic font-display text-[10px] uppercase tracking-widest opacity-70 mt-0.5">
+              {habit.kind === 'avoid' ? `${habit.value ?? 0} / max ${habit.goal ?? 0}` : `${habit.value ?? 0} / ${habit.goal ?? 1}`}{habit.unit ? ` ${habit.unit}` : ''}
+            </span>
+          )}
           {scheduleLabel(habit.frequency) && (
             <span className="block not-italic font-display text-[9px] uppercase tracking-widest opacity-60 mt-0.5">
               {isDue ? scheduleLabel(habit.frequency) : `Not today · ${scheduleLabel(habit.frequency)}`}
@@ -724,7 +742,9 @@ const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete
           {habit.status === 'skipped' ? (
             <X className="w-4 h-4 md:w-5 md:h-5 text-gray-500" strokeWidth={4} />
           ) : (
-            <Check className={cn("w-4 h-4 md:w-5 md:h-5 transition-opacity duration-300 check-icon", habit.completed ? "opacity-100" : "opacity-0")} strokeWidth={4} />
+            habit.status === 'slipped'
+              ? <X className="w-4 h-4 md:w-5 md:h-5 text-bold-red" strokeWidth={4} />
+              : <Check className={cn("w-4 h-4 md:w-5 md:h-5 transition-opacity duration-300 check-icon", habit.kind !== 'avoid' && habit.status === 'completed' ? "opacity-100" : "opacity-0")} strokeWidth={4} />
           )}
         </div>
       </motion.div>
@@ -732,7 +752,7 @@ const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete
   );
 };
 
-const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit, dateLabel }: { isOpen: boolean; onClose: () => void; onSave: (title: string, frequency: string) => void; onDelete?: (id: number) => void; onSkip?: (id: number) => void; initialHabit?: Habit | null; dateLabel?: string }) => {
+const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit, dateLabel }: { isOpen: boolean; onClose: () => void; onSave: (title: string, frequency: string, extra: { kind: 'build' | 'avoid'; goal: number | null; unit: string | null }) => void; onDelete?: (id: number) => void; onSkip?: (id: number) => void; initialHabit?: Habit | null; dateLabel?: string }) => {
   const [title, setTitle] = useState(initialHabit?.title || '');
   // Empty = every day; otherwise ISO weekdays (1 = Mon).
   const [days, setDays] = useState<number[]>(scheduledDays(initialHabit?.frequency) ?? []);
@@ -743,10 +763,18 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
     setDays(next.length === 7 || next.length === 0 ? [] : next);
   };
   const frequency = days.length ? `weekly:${days.join(',')}` : 'daily';
+  const [kind, setKind] = useState<'build' | 'avoid'>(initialHabit?.kind === 'avoid' ? 'avoid' : 'build');
+  const [counted, setCounted] = useState(initialHabit ? isNumeric(initialHabit) : false);
+  const [goal, setGoal] = useState<number>(initialHabit?.goal ?? 1);
+  const [unit, setUnit] = useState(initialHabit?.unit ?? '');
 
   useEffect(() => {
     setTitle(initialHabit?.title || '');
     setDays(scheduledDays(initialHabit?.frequency) ?? []);
+    setKind(initialHabit?.kind === 'avoid' ? 'avoid' : 'build');
+    setCounted(initialHabit ? isNumeric(initialHabit) : false);
+    setGoal(initialHabit?.goal ?? 1);
+    setUnit(initialHabit?.unit ?? '');
   }, [initialHabit]);
 
   if (!isOpen) return null;
@@ -772,6 +800,31 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
           placeholder="Drink water..."
           className="w-full bg-transparent border-b-3 border-black text-black text-3xl font-serif italic py-3 focus:outline-none focus:border-electric-blue transition-colors placeholder-black/30 mb-10"
         />
+
+        <div className="mb-6 grid grid-cols-2 border-2 border-black">
+          {(['build', 'avoid'] as const).map(k => (
+            <button key={k} type="button" onClick={() => { setKind(k); if (!counted) setGoal(k === 'avoid' ? 0 : 1); }}
+              className={cn("h-10 font-display text-xs uppercase tracking-widest", kind === k ? "bg-black text-white" : "bg-white text-black")}>
+              {k === 'build' ? 'Do it' : 'Avoid it'}
+            </button>
+          ))}
+        </div>
+
+        <div className="mb-6">
+          <label className="flex items-center gap-2 font-display text-xs uppercase tracking-widest">
+            <input type="checkbox" checked={counted} onChange={e => setCounted(e.target.checked)} />
+            {kind === 'avoid' ? 'Count how many' : 'Count a number'}
+          </label>
+          {counted && (
+            <div className="flex gap-3 mt-3">
+              <input type="number" min={kind === 'avoid' ? 0 : 1} value={goal} onChange={e => setGoal(Number(e.target.value))}
+                aria-label={kind === 'avoid' ? 'Max per day' : 'Goal per day'}
+                className="w-24 border-2 border-black p-2 font-display" />
+              <input type="text" value={unit} onChange={e => setUnit(e.target.value)} placeholder={kind === 'avoid' ? 'times' : 'pages'}
+                aria-label="Unit" className="flex-1 border-2 border-black p-2 font-serif italic" />
+            </div>
+          )}
+        </div>
 
         <div className="mb-8">
           <div className="flex justify-between items-baseline mb-2">
@@ -802,7 +855,11 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
           <button
             onClick={() => {
               if (title.trim()) {
-                onSave(title, frequency);
+                onSave(title, frequency, {
+                  kind,
+                  goal: counted ? Math.max(kind === 'avoid' ? 0 : 1, goal) : null,
+                  unit: counted && unit.trim() ? unit.trim().slice(0, 20) : null,
+                });
                 setTitle('');
                 onClose();
               }
@@ -846,6 +903,7 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
 const DayDetailModal = ({ date, onClose }: { date: string; onClose: () => void }) => {
   const [completions, setCompletions] = useState<{ title: string; status: string }[]>([]);
   const [monthTotal, setMonthTotal] = useState(0);
+  const [doneCount, setDoneCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -854,13 +912,14 @@ const DayDetailModal = ({ date, onClose }: { date: string; onClose: () => void }
       .then(res => res.json())
       .then(data => {
         setCompletions(Array.isArray(data.completions) ? data.completions : []);
-        setMonthTotal(data.monthTotal ?? 0);
+        setMonthTotal(data.dayTotal ?? data.monthTotal ?? 0);
+        setDoneCount(typeof data.done === 'number' ? data.done : null);
       })
       .catch(() => setCompletions([]))
       .finally(() => setLoading(false));
   }, [date]);
 
-  const completedCount = completions.filter(c => c.status === 'completed').length;
+  const completedCount = doneCount ?? completions.filter(c => c.status === 'completed').length;
   const totalCount = monthTotal || completions.length;
 
   return (
@@ -1122,8 +1181,8 @@ const TodayScreen = ({ habits, loading, selectedDate, isViewingToday, onPrevDay,
   }, []);
 
   // Unscheduled and skipped habits don't count against the day.
-  const dueHabits = habits.filter((h: Habit) => isDueOn(h, selectedDate) && h.status !== 'skipped');
-  const completedCount = dueHabits.filter((h: Habit) => h.completed).length;
+  const dueHabits = habits.filter((h: Habit) => countsOn(h, selectedDate));
+  const completedCount = dueHabits.filter(isDone).length;
 
   return (
     <div className="pb-40 md:pb-32 min-h-screen bg-[#F5F5F0]">
@@ -1195,7 +1254,7 @@ const TodayScreen = ({ habits, loading, selectedDate, isViewingToday, onPrevDay,
                   <HabitItem
                     key={habit.id}
                     habit={habit}
-                    isDue={isDueOn(habit, selectedDate)}
+                    isDue={belongsTo(habit, selectedDate)}
                     onToggle={onToggle}
                     onDelete={onDelete}
                     onEdit={onEdit}
@@ -1890,13 +1949,39 @@ export default function App() {
     });
   };
 
+  const updateHabitState = (id: number, patch: Partial<Habit>) => {
+    if (isViewingToday) setHabits(prev => prev.map(h => h.id === id ? { ...h, ...patch } : h));
+    else setPastHabits(prev => prev?.map(h => h.id === id ? { ...h, ...patch } : h) ?? null);
+  };
+
   const handleToggle = async (id: number) => {
     const dateStr = format(selectedDate, 'yyyy-MM-dd');
-    // Optimistic update
-    if (isViewingToday) {
-      setHabits(prev => prev.map(h => h.id === id ? { ...h, completed: !h.completed, status: h.completed ? null : 'completed' } : h));
-    } else {
-      setPastHabits(prev => prev?.map(h => h.id === id ? { ...h, completed: !h.completed, status: h.completed ? null : 'completed' } : h) ?? null);
+    const habit = displayHabits.find(h => h.id === id);
+    if (habit && isNumeric(habit)) {
+      const raw = window.prompt(`${habit.title}${habit.unit ? ` (${habit.unit})` : ''}`, String(habit.value ?? 0));
+      if (raw === null) return;
+      const value = Math.max(0, Math.round(Number(raw)));
+      if (!Number.isFinite(value)) return;
+      updateHabitState(id, { value, status: statusForValue(habit, value) });
+      try {
+        const res = await apiFetch(`/api/habits/${id}/value`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: dateStr, value }),
+        });
+        if (!res.ok) throw new Error('Value failed');
+        const data = await res.json();
+        updateHabitState(id, { value: data.value, status: data.status, completed: data.completed });
+      } catch (e) {
+        console.error('Value error:', e);
+        if (isViewingToday) fetchHabits(); else fetchPastHabits(selectedDate);
+      }
+      return;
+    }
+    // Optimistic update (avoid habits flip clean ⇄ slipped)
+    if (habit?.kind === 'avoid') {
+      updateHabitState(id, { status: habit.status === 'slipped' ? null : 'slipped' });
+    } else if (habit) {
+      updateHabitState(id, { completed: !(habit.status === 'completed'), status: habit.status === 'completed' ? null : 'completed' });
     }
 
     try {
@@ -1958,12 +2043,15 @@ export default function App() {
     }
   };
 
-  const handleSaveHabit = async (title: string, frequency: string) => {
+  const handleSaveHabit = async (title: string, frequency: string, extra: { kind: 'build' | 'avoid'; goal: number | null; unit: string | null } = { kind: 'build', goal: null, unit: null }) => {
     const tempId = Date.now();
     const newHabit: Habit = {
       id: tempId,
       title,
       frequency,
+      kind: extra.kind,
+      goal: extra.goal ?? (extra.kind === 'avoid' ? 0 : 1),
+      unit: extra.unit,
       completed: false,
       archived: false
     };
@@ -1975,7 +2063,7 @@ export default function App() {
         const res = await apiFetch(`/api/habits/${editingHabit.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, frequency })
+          body: JSON.stringify({ title, frequency, ...extra })
         });
         if (!res.ok) throw new Error('Update failed');
       } catch (e) {
@@ -1989,7 +2077,7 @@ export default function App() {
         const res = await apiFetch('/api/habits', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, frequency })
+          body: JSON.stringify({ title, frequency, ...extra })
         });
         if (!res.ok) throw new Error('Create failed');
       } catch (e) {
