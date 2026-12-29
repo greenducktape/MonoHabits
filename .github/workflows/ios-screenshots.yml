@@ -1,0 +1,93 @@
+# App Store screenshots of the real app, taken on GitHub's macOS runners (free for public repos)
+# so the local Mac doesn't have to run a simulator.
+#
+# Run: push to the `screenshots` branch, or Actions → "iOS screenshots" → Run workflow.
+# Result: artifact "app-store-screenshots" (6.9" PNGs, light + dark).
+name: iOS screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [screenshots]
+
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend deps
+        run: npm ci
+
+      - name: Start local backend (SQLite, throwaway data)
+        run: |
+          mkdir -p "$RUNNER_TEMP/srv" && cd "$RUNNER_TEMP/srv"
+          nohup "$GITHUB_WORKSPACE/node_modules/.bin/tsx" "$GITHUB_WORKSPACE/server.ts" > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000/api/health && break; sleep 2; done
+          curl -sf localhost:3000/api/health
+
+      - name: Seed demo account
+        run: python3 ios/AppStore/seed_demo.py http://localhost:3000 demo@example.com demodemo1
+
+      - name: Pick a 6.9" iPhone simulator
+        run: |
+          xcodebuild -version
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone [0-9]+ Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl list devices available | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build app for the simulator
+        run: |
+          xcodebuild -project ios/MonoHabits.xcodeproj -scheme MonoHabits -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build | tail -5
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/MonoHabits.app"
+
+      - name: Take screenshots
+        run: |
+          OUT="$RUNNER_TEMP/shots"; mkdir -p "$OUT"
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --batteryState charged --cellularBars 4 --wifiBars 3
+          # Habit id for the stats sheet
+          TOKEN=$(curl -s -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' \
+            -d '{"email":"demo@example.com","password":"demodemo1"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+          HID=$(curl -s "localhost:3000/api/habits" -H "Authorization: Bearer $TOKEN" \
+            | python3 -c 'import sys,json;print(next(h["id"] for h in json.load(sys.stdin) if h["title"]=="Read 20 pages"))')
+
+          shot () {  # name, wait, extra launch args…
+            local name=$1 wait=$2; shift 2
+            xcrun simctl launch --terminate-running-process "$UDID" com.daniellizardo.monohabits \
+              -api_base_url http://localhost:3000 -debug_email demo@example.com -debug_password demodemo1 "$@" >/dev/null
+            sleep "$wait"
+            xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
+          }
+
+          xcrun simctl ui "$UDID" appearance light
+          shot warmup 15 -debug_tab today          # first launch logs in + caches
+          rm "$OUT/warmup.png"
+          shot 01-today 8 -debug_tab today
+          shot 02-widgets 8 -debug_widgets YES
+          shot 03-year 8 -debug_tab trends
+          shot 04-habit-stats 10 -debug_tab today -debug_stats_habit "$HID"
+          shot 05-wall 8 -debug_tab wall
+          xcrun simctl ui "$UDID" appearance dark
+          shot 06-today-dark 8 -debug_tab today
+
+          for f in "$OUT"/*.png; do echo "$(basename "$f"): $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-store-screenshots
+          path: ${{ runner.temp }}/shots/*.png
+          if-no-files-found: error
+
+      - name: Backend log (on failure)
+        if: failure()
+        run: tail -50 "$RUNNER_TEMP/srv/server.log" || true
