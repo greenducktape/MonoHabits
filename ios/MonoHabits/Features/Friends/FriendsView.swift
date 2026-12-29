@@ -20,11 +20,7 @@ struct FriendsView: View {
                     if !model.friendsLoaded && model.friends.isEmpty {
                         PulsingLabel().frame(maxWidth: .infinity).padding(.vertical, 50)
                     } else if model.friends.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("No friends yet.").font(.display(26)).tracking(-1)
-                            Text("Send your link. When someone opens it and logs in, you'll see each other's day and year.")
-                                .font(.sans(15)).foregroundStyle(Brand.muted)
-                        }
+                        Text("No friends yet.").font(.display(26)).tracking(-1)
                         .foregroundStyle(Brand.ink)
                         .padding(.vertical, 24)
                     } else {
@@ -34,7 +30,6 @@ struct FriendsView: View {
                                 .onTapGesture { selected = f }
                                 .onLongPressGesture { confirmRemove = f }
                         }
-                        Text("HOLD A FRIEND TO REMOVE").font(.mono(8)).foregroundStyle(Brand.muted).padding(.top, 12)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -58,7 +53,7 @@ struct FriendsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Run together.")
                 .font(.display(34)).tracking(-1.5)
-            Text("Share your link. Friends who open it can see your day and your year, and you see theirs. Nobody can edit anything.")
+            Text("Friends see your progress. You see theirs.")
                 .font(.sans(15)).foregroundStyle(Brand.muted)
             if let invite, let url = URL(string: invite.url) {
                 ShareLink(item: url, subject: Text("Run with me on \(AppInfo.name)"),
@@ -132,7 +127,7 @@ struct FriendDetailView: View {
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Eyebrow(text: "Friend · read-only")
+                    Eyebrow(text: "Friend")
                     Text(friend.name).font(.display(30)).tracking(-1.2)
                 }
                 Spacer()
@@ -181,7 +176,7 @@ struct FriendDetailView: View {
         }
     }
 
-    private func row(_ label: String, _ value: String, accent: Bool = false) -> some View {
+    private func row(_ label: LocalizedStringKey, _ value: String, accent: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(.sans(16, weight: .medium))
             Spacer()
@@ -208,7 +203,7 @@ struct InviteSheet: View {
             Eyebrow(text: "Invitation")
             Text(name.map { "\($0) wants to run with you." } ?? "You were invited.")
                 .font(.display(32)).tracking(-1.4)
-            Text("You'll see each other's day, year and streaks. Nobody can change anything of yours.")
+            Text("You'll see each other's progress.")
                 .font(.sans(15)).foregroundStyle(Brand.muted)
             Spacer(minLength: 10)
             Button {

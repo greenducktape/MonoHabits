@@ -17,7 +17,7 @@ struct HabitActionsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Eyebrow(text: habit.isCompleted ? "Done \(dateLabel)" : habit.isSkipped ? "Skipped \(dateLabel)" : "Open \(dateLabel)")
+                Eyebrow(verbatim: dateLabel)
                 Text(habit.title)
                     .font(.display(30)).tracking(-1.2)
                     .foregroundStyle(Brand.ink)
@@ -29,11 +29,20 @@ struct HabitActionsSheet: View {
             .padding(.bottom, 20)
 
             VStack(spacing: 10) {
-                action(habit.isCompleted ? "Mark not done" : "Mark done",
-                       icon: habit.isCompleted ? "arrow.uturn.backward" : "checkmark",
-                       fill: habit.isCompleted ? Brand.card : Brand.habitColor(habit.id),
-                       text: habit.isCompleted ? Brand.ink : Brand.onHabitColor(habit.id)) { run(onToggle) }
-                action(habit.isSkipped ? "Unskip \(dateLabel)" : "Skip \(dateLabel)", icon: "forward.end") { run(onSkip) }
+                if habit.isNumeric {
+                    action("Log amount", icon: "plusminus") { run(onToggle) }
+                } else if habit.kind == .avoid {
+                    action(habit.isSlipped ? "Clean" : "Slipped",
+                           icon: habit.isSlipped ? "arrow.uturn.backward" : "xmark",
+                           fill: habit.isSlipped ? Brand.card : Brand.red,
+                           text: habit.isSlipped ? Brand.ink : .white) { run(onToggle) }
+                } else {
+                    action(habit.isCompleted ? "Not done" : "Done",
+                           icon: habit.isCompleted ? "arrow.uturn.backward" : "checkmark",
+                           fill: habit.isCompleted ? Brand.card : Brand.habitColor(habit.id),
+                           text: habit.isCompleted ? Brand.ink : Brand.onHabitColor(habit.id)) { run(onToggle) }
+                }
+                action(habit.isSkipped ? "Unskip" : "Skip", icon: "forward.end") { run(onSkip) }
                 HStack(spacing: 10) {
                     action("Stats", icon: "chart.bar.xaxis") { run(onStats) }
                     action("Edit", icon: "pencil") { run(onEdit) }
@@ -52,7 +61,7 @@ struct HabitActionsSheet: View {
         .confirmationDialog("Archive “\(habit.title)”?", isPresented: $confirmArchive, titleVisibility: .visible) {
             Button("Archive", role: .destructive) { run(onArchive) }
         } message: {
-            Text("History is kept. You can restore it from Settings.")
+            Text("Restore it anytime in Settings.")
         }
     }
 
@@ -62,7 +71,7 @@ struct HabitActionsSheet: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: f)
     }
 
-    private func action(_ title: String, icon: String, fill: Color = Brand.card, text: Color = Brand.ink,
+    private func action(_ title: LocalizedStringKey, icon: String, fill: Color = Brand.card, text: Color = Brand.ink,
                         _ perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             HStack(spacing: 10) {

@@ -27,7 +27,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             ScreenHeader(title: "Settings")
             ScrollView {
-                VStack(alignment: .leading, spacing: 36) {
+                VStack(alignment: .leading, spacing: 30) {
                     profileSection
                     paletteSection
                     appearanceSection
@@ -60,7 +60,7 @@ struct SettingsView: View {
                 Task { await model.deleteAccount(password: pw) }
             }
         } message: {
-            Text("This permanently deletes your account, habits, history and milestones. Enter your password to confirm.")
+            Text("Everything is deleted forever.")
         }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
             if case .success(let url) = result { importCSV(url) }
@@ -76,9 +76,9 @@ struct SettingsView: View {
             }
         } message: { c in
             switch c {
-            case .reset: Text("Permanently deletes all habits and history. Export first if unsure.")
-            case .sample: Text("Deletes ALL your data and fills the account with random demo data.")
-            case .logout: Text("Your data stays on the server.")
+            case .reset: Text("Deletes all habits and history.")
+            case .sample: Text("Replaces all your data.")
+            case .logout: Text("Your data stays saved.")
             }
         }
     }
@@ -92,20 +92,37 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Sections
+    // MARK: - Sections (Stadion rows, fewest words)
+
+    private func row<Trailing: View>(_ title: LocalizedStringKey, color: Color = Brand.ink, @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack {
+            Text(title).font(.sans(17)).foregroundStyle(color)
+            Spacer()
+            trailing()
+        }
+        .frame(minHeight: 50)
+        .rule()
+    }
+
+    private func actionRow(_ title: LocalizedStringKey, icon: String, color: Color = Brand.ink, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            row(title, color: color) { Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(color) }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(DimPressStyle())
+    }
 
     private var profileSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(text: "Your name")
-            TextField("", text: $nameDraft, prompt: Text("Shown to friends").foregroundStyle(Brand.muted))
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(text: "Name")
+            TextField("", text: $nameDraft, prompt: Text("Name").foregroundStyle(Brand.muted))
                 .font(.sans(20, weight: .heavy))
                 .foregroundStyle(Brand.ink)
                 .tint(model.palette.accentColor)
                 .submitLabel(.done)
                 .onSubmit { Task { await model.saveDisplayName(nameDraft) } }
-                .padding(.vertical, 8)
+                .frame(minHeight: 50)
                 .rule()
-            Text("FRIENDS SEE THIS NAME. PRESS RETURN TO SAVE.").font(.mono(8)).foregroundStyle(Brand.muted)
         }
     }
 
@@ -113,7 +130,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle(text: "Appearance")
             HStack(spacing: 0) {
-                ForEach([("system", "Auto"), ("light", "Light"), ("dark", "Dark")], id: \.0) { id, label in
+                ForEach([("system", LocalizedStringKey("Auto")), ("light", "Light"), ("dark", "Dark")], id: \.0) { id, label in
                     let active = model.appearance == id
                     Button { model.appearance = id } label: {
                         Text(label)
@@ -121,7 +138,7 @@ struct SettingsView: View {
                             .textCase(.uppercase)
                             .foregroundStyle(active ? Brand.paper : Brand.ink)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, 10)
                             .background(active ? Brand.ink : .clear)
                             .contentShape(Rectangle())
                     }
@@ -136,7 +153,7 @@ struct SettingsView: View {
     /// Track colours: the user picks a palette; its accent tints the whole app.
     private var paletteSection: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(text: "Track colours")
+            SectionTitle(text: "Colours")
             ForEach(Palette.all) { p in
                 let active = model.paletteID == p.id
                 Button {
@@ -144,57 +161,40 @@ struct SettingsView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(p.name).font(.sans(18, weight: active ? .heavy : .regular))
+                            Text(p.name).font(.sans(17, weight: active ? .heavy : .regular))
                             Spacer()
-                            Text(active ? "SELECTED" : "").font(.mono(9, weight: .bold)).foregroundStyle(p.accentColor)
+                            if active { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(p.accentColor) }
                         }
                         HStack(spacing: 0) {
                             ForEach(0..<7) { i in
-                                Rectangle().fill(p.color(for: Double(i) / 6)).frame(height: 12)
+                                Rectangle().fill(p.color(for: Double(i) / 6)).frame(height: 10)
                             }
-                            Rectangle().fill(Brand.paper).frame(width: 8, height: 12)
-                            Rectangle().fill(p.accentColor).frame(width: 30, height: 12)
+                            Rectangle().fill(Brand.paper).frame(width: 8, height: 10)
+                            Rectangle().fill(p.accentColor).frame(width: 30, height: 10)
                         }
                     }
                     .foregroundStyle(Brand.ink)
-                    .padding(.vertical, 13)
-                    .padding(.leading, active ? 10 : 0)
-                    .overlay(alignment: .leading) {
-                        if active { Rectangle().fill(p.accentColor).frame(width: 3) }
-                    }
+                    .padding(.vertical, 12)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(DimPressStyle())
                 .sensoryFeedback(.selection, trigger: active)
                 .rule()
             }
-            Text("THE SCALE COLOURS YOUR YEAR TRACK; THE LAST SWATCH IS THE ACCENT USED ACROSS THE APP.")
-                .font(.mono(8)).foregroundStyle(Brand.muted).padding(.top, 8)
         }
     }
 
     private var remindersSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(text: "Daily reminder")
-            VStack(spacing: 0) {
-                Toggle(isOn: $remindersOn) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Remind me").font(.serif(20))
-                        Text("Skipped once everything is done").font(.display(8)).textCase(.uppercase).tracking(1).foregroundStyle(Brand.ink.opacity(0.45))
-                    }
-                }
-                .tint(Brand.green)
-                .padding(14)
-                if remindersOn {
-                    Rectangle().frame(height: 2)
-                    DatePicker(selection: $reminderTime, displayedComponents: .hourAndMinute) {
-                        Text("Time").font(.serif(20))
-                    }
-                    .padding(14)
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(text: "Reminder")
+            row("Daily") {
+                Toggle("", isOn: $remindersOn).labelsHidden().tint(model.palette.accentColor)
+            }
+            if remindersOn {
+                row("Time") {
+                    DatePicker("", selection: $reminderTime, displayedComponents: .hourAndMinute).labelsHidden()
                 }
             }
-            .brutalCard()
-            .padding(.trailing, 4)
         }
         .onChange(of: remindersOn) { _, on in
             Task {
@@ -202,7 +202,7 @@ struct SettingsView: View {
                     let granted = await Reminders.requestPermission()
                     if !granted {
                         remindersOn = false
-                        model.show("Allow notifications in iOS Settings", isError: true)
+                        model.show(String(localized: "Allow notifications in iOS Settings"), isError: true)
                         return
                     }
                 }
@@ -225,105 +225,76 @@ struct SettingsView: View {
         }
     }
 
+    /// Archived habits: archived by you, or automatically after 30 quiet days.
     private var archivedSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(text: "Archived habits")
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(text: "Archived")
             ForEach(model.archived) { h in
                 HStack {
-                    Text(h.title).font(.serif(19)).lineLimit(2)
+                    if h.kind == .avoid { Image(systemName: "nosign").font(.system(size: 12)).foregroundStyle(Brand.muted) }
+                    Text(h.title).font(.sans(17)).foregroundStyle(Brand.ink).lineLimit(2)
                     Spacer()
-                    Button("Restore") { Task { await model.restore(h) } }
-                        .font(.display(10))
-                        .textCase(.uppercase)
-                        .tracking(1.2)
-                        .foregroundStyle(Brand.paper)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Brand.ink)
-                        .buttonStyle(.plain)
+                    Button { Task { await model.restore(h) } } label: {
+                        Text("Restore").font(.mono(9, weight: .bold)).textCase(.uppercase)
+                            .foregroundStyle(Brand.paper)
+                            .padding(.horizontal, 10).frame(height: 28)
+                            .background(Brand.ink)
+                    }
+                    .buttonStyle(DimPressStyle())
                 }
-                .padding(14)
-                .brutalCard()
+                .frame(minHeight: 50)
+                .rule()
             }
         }
-        .padding(.trailing, 4)
     }
 
     private var dataSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(text: "Your data")
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Export your full history as CSV, or import from a CSV with **Date** and **Habit Title** columns (optional **Status**: completed/skipped).")
-                    .font(.serif(18))
-                    .foregroundStyle(Brand.ink.opacity(0.75))
-
-                if let exportURL {
-                    ShareLink(item: exportURL) {
-                        Label("Share export", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(text: "Data")
+            if let exportURL {
+                ShareLink(item: exportURL) {
+                    row("Export CSV", color: model.palette.accentColor) {
+                        Image(systemName: "square.and.arrow.up").font(.system(size: 14, weight: .semibold)).foregroundStyle(model.palette.accentColor)
                     }
-                    .buttonStyle(.brutal(Brand.green, .white, compact: true))
-                } else {
-                    Button { export() } label: {
-                        Label(exporting ? "Preparing…" : "Export CSV", systemImage: "arrow.down.doc")
-                    }
-                    .buttonStyle(.brutal(Brand.ink, compact: true))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(DimPressStyle())
+            } else {
+                actionRow(exporting ? "Preparing…" : "Export CSV", icon: "arrow.down.doc") { export() }
                     .disabled(exporting)
-                }
-
-                HStack(spacing: 12) {
-                    Button { showImporter = true } label: {
-                        Label(importing ? "Importing…" : "Import CSV", systemImage: "arrow.up.doc")
-                    }
-                    .buttonStyle(.brutal(Brand.ink, compact: true))
-                    .disabled(importing)
-
-                    ShareLink(item: templateURL) {
-                        Image(systemName: "doc.text").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
-                    .frame(width: 64)
-                    .accessibilityLabel("Share import template")
-                }
             }
-            .padding(16)
-            .brutalCard()
-            .padding(.trailing, 4)
+            HStack(spacing: 0) {
+                actionRow(importing ? "Importing…" : "Import CSV", icon: "arrow.up.doc") { showImporter = true }
+                    .disabled(importing)
+                ShareLink(item: templateURL) {
+                    Image(systemName: "doc.text").font(.system(size: 14)).foregroundStyle(Brand.muted)
+                        .frame(width: 44, height: 50)
+                }
+                .accessibilityLabel("Share import template")
+                .rule()
+            }
         }
     }
 
     private var accountSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
             SectionTitle(text: "Account")
-            HStack {
-                Image(systemName: "person.crop.square")
-                Text(model.email ?? "Signed in").font(.serif(19)).lineLimit(1)
-                Spacer()
-            }
-            .padding(14)
-            .brutalCard()
-            .padding(.trailing, 4)
-            Button("Log out") { confirm = .logout }
-                .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
-                .padding(.trailing, 4)
+            row(LocalizedStringKey(model.email ?? "")) { EmptyView() }
+            actionRow("Log out", icon: "rectangle.portrait.and.arrow.right") { confirm = .logout }
         }
     }
 
     private var dangerSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionTitle(text: "Danger zone")
+        VStack(alignment: .leading, spacing: 0) {
             #if DEBUG
-            Button("Load sample data") { confirm = .sample }
-                .buttonStyle(.brutal(Brand.card, Brand.ink, compact: true))
+            actionRow("Load sample data", icon: "wand.and.stars") { confirm = .sample }
             #endif
-            Button("Reset all data") { confirm = .reset }
-                .buttonStyle(.brutal(Brand.red, .white, compact: true))
-            Button("Delete account") {
+            actionRow("Reset all data", icon: "trash", color: Brand.red) { confirm = .reset }
+            actionRow("Delete account", icon: "person.crop.circle.badge.xmark", color: Brand.red) {
                 deletePassword = ""
                 showDeleteAccount = true
             }
-            .buttonStyle(.brutal(Brand.card, Brand.red, compact: true))
         }
-        .padding(.trailing, 4)
     }
 
     private var footer: some View {
@@ -332,28 +303,25 @@ struct SettingsView: View {
                 Link("Privacy", destination: URL(string: "https://mono-habits.vercel.app/privacy.html")!)
                 Link("Support", destination: URL(string: "https://mono-habits.vercel.app/support.html")!)
             }
-            .font(.display(10))
+            .font(.mono(10))
             .textCase(.uppercase)
-            .tracking(1.5)
             .foregroundStyle(Brand.ink.opacity(0.6))
-            Text("\(AppInfo.name) \(AppInfo.version) · iOS")
-                .font(.display(10))
-                .textCase(.uppercase)
-                .tracking(1.5)
-                .foregroundStyle(Brand.ink.opacity(0.4))
+            Text(verbatim: "\(AppInfo.name) \(AppInfo.version)")
+                .font(.mono(10))
+                .foregroundStyle(Brand.muted)
                 // Developer server override: debug builds only.
                 .onLongPressGesture { if Self.isDebugBuild { showServer.toggle() } }
             if showServer {
                 VStack(alignment: .leading, spacing: 8) {
-                    Eyebrow(text: "Server (developer)")
+                    Eyebrow(text: "Server")
                     TextField(APIClient.defaultBaseURL.absoluteString, text: $serverURL)
-                        .font(.system(size: 14, design: .monospaced))
+                        .font(.mono(13))
                         .foregroundStyle(Brand.ink)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
                         .padding(10)
-                        .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
+                        .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
                         .onSubmit {
                             AppGroup.defaults.set(serverURL.trimmingCharacters(in: .whitespaces), forKey: "api_base_url")
                             model.show(serverURL.isEmpty ? "Using production server" : "Server updated")
@@ -362,6 +330,7 @@ struct SettingsView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .padding(.top, 10)
     }
 
     // MARK: - Actions
@@ -408,7 +377,7 @@ struct SettingsView: View {
                 }
                 Cache.clearAll()
                 await model.refreshAll()
-                model.show("Imported \(count) entries")
+                model.show(String(localized: "Imported \(count) entries"))
             } catch {
                 model.handle(error)
             }

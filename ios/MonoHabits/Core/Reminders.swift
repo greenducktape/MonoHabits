@@ -53,11 +53,11 @@ enum Reminders {
             content.sound = .default
             if offset == 0, let remaining, let total {
                 if remaining <= 0 && total > 0 { continue } // all done today, no nagging
-                content.title = "\(remaining) habit\(remaining == 1 ? "" : "s") left today"
-                content.body = "A minute now keeps the streak alive."
+                content.title = String(localized: "\(remaining) left today")
+                content.body = String(localized: "Keep the streak alive.")
             } else {
-                content.title = "Daily check-in"
-                content.body = "How did today go? Tick off your habits."
+                content.title = String(localized: "Check-in")
+                content.body = String(localized: "How did today go?")
             }
 
             let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)

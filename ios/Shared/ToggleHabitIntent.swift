@@ -22,9 +22,10 @@ struct ToggleHabitIntent: AppIntent {
               let i = snapshot.habits.firstIndex(where: { $0.id == habitID }) else {
             return .result()
         }
-        let previous = snapshot.habits[i].status
+        let before = snapshot.habits[i]
+        let previous = before.status
         // Optimistic: the widget re-renders from the snapshot right after this returns.
-        snapshot.habits[i].status = previous == .completed ? nil : .completed
+        snapshot.habits[i] = before.toggled()
         SnapshotStore.save(snapshot)
 
         let intended = snapshot.habits[i].status
@@ -37,8 +38,9 @@ struct ToggleHabitIntent: AppIntent {
             // Keep the tick; the app syncs it next time it opens.
             PendingChanges.record(habitID: habitID, date: date, status: intended)
         } catch {
-            snapshot.habits[i].status = previous
+            snapshot.habits[i] = before
         }
+        _ = previous
         SnapshotStore.save(snapshot)
         return .result()
     }

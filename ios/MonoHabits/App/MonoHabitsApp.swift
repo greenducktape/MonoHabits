@@ -72,7 +72,15 @@ struct RootView: View {
 enum Tab: String, CaseIterable {
     case today, trends, friends, wall, settings
 
-    var label: String { rawValue.uppercased() }
+    var label: String {
+        switch self {
+        case .today: String(localized: "TODAY")
+        case .trends: String(localized: "TRENDS")
+        case .friends: String(localized: "FRIENDS")
+        case .wall: String(localized: "WALL")
+        case .settings: String(localized: "SETTINGS")
+        }
+    }
 
     var icon: String {
         switch self {

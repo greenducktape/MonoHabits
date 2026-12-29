@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Create / edit a habit: name, do-or-avoid, optional number goal, weekdays.
 struct HabitEditorSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -8,122 +9,172 @@ struct HabitEditorSheet: View {
     let dateLabel: String
 
     @State private var title = ""
+    @State private var kind: HabitKind = .build
+    @State private var counted = false
+    @State private var goal = 1
+    @State private var unit = ""
     /// Empty = every day. Otherwise ISO weekdays (1 = Mon).
     @State private var days: Set<Int> = []
     @State private var saving = false
-    @State private var confirmArchive = false
-    @FocusState private var focused: Bool
+    @FocusState private var focus: Field?
+
+    enum Field { case title, unit }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(habit == nil ? "New Habit" : "Edit Habit")
-                    .font(.display(24))
-                    .textCase(.uppercase)
-                    .tracking(-0.5)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 22, weight: .heavy))
-                        .foregroundStyle(Brand.ink)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                HStack {
+                    Eyebrow(text: habit == nil ? "New habit" : "Edit habit")
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.system(size: 17, weight: .bold)).foregroundStyle(Brand.ink)
+                    }
+                    .accessibilityLabel("Close")
                 }
-                .accessibilityLabel("Close")
+
+                TextField("", text: $title,
+                          prompt: Text(kind == .avoid ? "Smoking" : "Read").foregroundStyle(Brand.ink.opacity(0.25)),
+                          axis: .vertical)
+                    .font(.display(34)).tracking(-1)
+                    .foregroundStyle(Brand.ink)
+                    .tint(Brand.ink)
+                    .lineLimit(1...3)
+                    .focused($focus, equals: .title)
+                    .submitLabel(.done)
+                    .onChange(of: title) { _, new in
+                        if new.contains("\n") { title = new.replacingOccurrences(of: "\n", with: ""); focus = nil }
+                        if new.count > 100 { title = String(new.prefix(100)) }
+                    }
+                    .padding(.bottom, 8)
+                    .rule(focus == .title ? model.palette.accentColor : Brand.ink)
+
+                if habit == nil && trimmed.isEmpty { suggestions }
+
+                kindPicker
+                countSection
+                schedulePicker
             }
-            .padding(.bottom, 28)
-
-            TextField("", text: $title, prompt: Text("Drink water…").foregroundStyle(Brand.ink.opacity(0.3)), axis: .vertical)
-                .font(.serif(32))
-                .foregroundStyle(Brand.ink)
-                .tint(Brand.ink)
-                .lineLimit(1...3)
-                .focused($focused)
-                .submitLabel(.done)
-                .onSubmit(save)
-                .onChange(of: title) { _, new in
-                    if new.contains("\n") { title = new.replacingOccurrences(of: "\n", with: ""); save() }
-                    if new.count > 100 { title = String(new.prefix(100)) }
-                }
-                .padding(.vertical, 8)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(focused ? Brand.blue : Brand.ink).frame(height: Brand.border)
-                }
-
-            if habit == nil {
-                suggestions
-            }
-
-            schedulePicker
-                .padding(.top, 22)
-
-            Spacer(minLength: 24)
-
-            VStack(spacing: 14) {
-                Button(action: save) {
-                    Text(habit == nil ? "Create" : "Update")
-                }
+            .padding(22)
+            .padding(.top, 6)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            Button(action: save) { Text(habit == nil ? "Create" : "Save") }
                 .buttonStyle(.brutal)
                 .disabled(trimmed.isEmpty || saving)
-                .opacity(trimmed.isEmpty ? 0.5 : 1)
-
-                if let habit {
-                    Button {
-                        model.skip(habit)
-                        dismiss()
-                    } label: {
-                        Text(habit.isSkipped ? "Unskip for \(dateLabel)" : "Skip for \(dateLabel)")
-                    }
-                    .buttonStyle(.brutal(Brand.paper, Brand.ink))
-
-                    Button { confirmArchive = true } label: { Text("Archive habit") }
-                        .buttonStyle(.brutal(Brand.red, .white))
-                }
-            }
+                .opacity(trimmed.isEmpty ? 0.4 : 1)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 10)
+                .background(Brand.paper)
         }
-        .padding(24)
-        .padding(.top, 8)
         .background(Brand.paper)
-        .presentationDetents(habit == nil ? [.height(540), .large] : [.height(570), .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(0)
-        .onAppear {
-            title = habit?.title ?? ""
-            days = habit?.scheduledDays ?? []
-            focused = true
+        .presentationBackground(Brand.paper)
+        .sensoryFeedback(.selection, trigger: kind)
+        .sensoryFeedback(.selection, trigger: goal)
+        .onAppear(perform: load)
+    }
+
+    // MARK: - Sections
+
+    private var kindPicker: some View {
+        HStack(spacing: 0) {
+            segment("Do it", selected: kind == .build) { setKind(.build) }
+            segment("Avoid it", selected: kind == .avoid) { setKind(.avoid) }
         }
-        .confirmationDialog("Archive “\(habit?.title ?? "")”?", isPresented: $confirmArchive, titleVisibility: .visible) {
-            Button("Archive", role: .destructive) {
-                if let habit { model.archive(habit) }
-                dismiss()
+        .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+    }
+
+    private func segment(_ label: LocalizedStringKey, selected: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.mono(11, weight: .bold))
+                .textCase(.uppercase)
+                .foregroundStyle(selected ? Brand.paper : Brand.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: 42)
+                .background(selected ? Brand.ink : Color.clear)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var countSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: $counted.animation(.snappy)) {
+                Text(kind == .avoid ? "Count how many" : "Count a number")
+                    .font(.sans(16, weight: .heavy))
+                    .foregroundStyle(Brand.ink)
             }
-        } message: {
-            Text("History is kept. You can restore it from Settings.")
+            .tint(model.palette.accentColor)
+
+            if counted {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Eyebrow(text: kind == .avoid ? "Max per day" : "Goal per day")
+                        HStack(spacing: 0) {
+                            stepButton("minus") { goal = max(kind == .avoid ? 0 : 1, goal - 1) }
+                            Text("\(goal)")
+                                .font(.display(28)).monospacedDigit()
+                                .frame(minWidth: 56)
+                                .contentTransition(.numericText())
+                            stepButton("plus") { goal = min(100_000, goal + 1) }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Eyebrow(text: "Unit")
+                        TextField("", text: $unit, prompt: Text(kind == .avoid ? "times" : "pages").foregroundStyle(Brand.ink.opacity(0.3)))
+                            .font(.sans(18))
+                            .foregroundStyle(Brand.ink)
+                            .tint(Brand.ink)
+                            .focused($focus, equals: .unit)
+                            .textInputAutocapitalization(.never)
+                            .onChange(of: unit) { _, new in if new.count > 20 { unit = String(new.prefix(20)) } }
+                            .padding(.vertical, 8)
+                            .rule(Brand.ink)
+                    }
+                }
+                Text(goalHint).font(.mono(9)).foregroundStyle(Brand.muted)
+            }
         }
+    }
+
+    private var goalHint: String {
+        let u = unit.isEmpty ? "" : " \(unit)"
+        if kind == .avoid { return goal == 0 ? String(localized: "Any amount breaks the day") : String(localized: "More than \(goal)\(u) breaks the day") }
+        return goal <= 1 ? String(localized: "1\(u) counts as done") : String(localized: "\(goal)\(u) counts as done")
+    }
+
+    private func stepButton(_ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: { withAnimation(.snappy) { action() } }) {
+            Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Brand.ink)
+                .frame(width: 40, height: 40)
+                .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+        }
+        .buttonStyle(DimPressStyle())
+        .buttonRepeatBehavior(.enabled)
     }
 
     private var schedulePicker: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Eyebrow(text: "Repeat")
-                Spacer()
-                Text(days.isEmpty ? "Every day" : Schedule.label(Schedule.frequency(for: days)) ?? "Every day")
-                    .font(.serif(16))
-                    .foregroundStyle(Brand.ink.opacity(0.6))
-            }
+            Eyebrow(verbatim: Schedule.label(Schedule.frequency(for: days.isEmpty ? nil : days)) ?? String(localized: "Every day"))
             HStack(spacing: 6) {
                 ForEach(1...7, id: \.self) { d in
                     let on = days.isEmpty || days.contains(d)
-                    Button {
-                        toggleDay(d)
-                    } label: {
+                    Button { toggleDay(d) } label: {
                         Text(Schedule.shortNames[d - 1])
-                            .font(.display(13))
-                            .foregroundStyle(on ? Brand.paper : Brand.ink.opacity(0.5))
+                            .font(.mono(12, weight: .bold))
+                            .foregroundStyle(on ? Brand.paper : Brand.ink.opacity(0.45))
                             .frame(maxWidth: .infinity)
                             .frame(height: 40)
-                            .background(on ? Brand.ink : Brand.card)
-                            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
+                            .background(on ? Brand.ink : Color.clear)
+                            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Schedule.names[d - 1])
@@ -134,6 +185,42 @@ struct HabitEditorSheet: View {
         }
     }
 
+    private var suggestions: some View {
+        let ideas: [(LocalizedStringKey, HabitKind, Int, String)] = kind == .avoid
+            ? [("Smoking", .avoid, 0, ""), ("Fast food", .avoid, 0, ""), ("Alcohol", .avoid, 0, ""), ("Social media", .avoid, 30, "min")]
+            : [("Read", .build, 10, "pages"), ("Workout", .build, 1, ""), ("Water", .build, 8, "glasses"), ("Pray", .build, 1, ""), ("Walk", .build, 10000, "steps")]
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(ideas.enumerated()), id: \.offset) { _, idea in
+                    Button {
+                        title = idea.0.stringValue
+                        counted = !idea.3.isEmpty
+                        goal = counted ? idea.2 : (kind == .avoid ? 0 : 1)
+                        unit = idea.3
+                    } label: {
+                        Text(idea.0)
+                            .font(.sans(14))
+                            .foregroundStyle(Brand.ink)
+                            .padding(.horizontal, 10)
+                            .frame(height: 32)
+                            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: - Logic
+
+    private func setKind(_ k: HabitKind) {
+        guard k != kind else { return }
+        withAnimation(.snappy) {
+            kind = k
+            if !counted { goal = k == .avoid ? 0 : 1 } else { goal = max(k == .avoid ? 0 : 1, goal) }
+        }
+    }
+
     private func toggleDay(_ d: Int) {
         var set = days.isEmpty ? Set(1...7) : days
         if set.contains(d) { set.remove(d) } else { set.insert(d) }
@@ -141,39 +228,43 @@ struct HabitEditorSheet: View {
         days = (set.count == 7 || set.isEmpty) ? [] : set
     }
 
-    private var suggestions: some View {
-        let ideas = ["Read 20 pages", "Workout", "No phone in bed", "Pray", "10k steps", "Journal"]
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(ideas, id: \.self) { idea in
-                    Button { title = idea } label: {
-                        Text(idea)
-                            .font(.serif(16))
-                            .foregroundStyle(Brand.ink)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.vertical, 2)
+    private func load() {
+        if let habit {
+            title = habit.title
+            kind = habit.kind
+            counted = habit.isNumeric
+            goal = habit.goal
+            unit = habit.unit ?? ""
+            days = habit.scheduledDays ?? []
+        } else {
+            focus = .title
         }
-        .padding(.top, 16)
     }
 
     private func save() {
         guard !trimmed.isEmpty, !saving else { return }
         saving = true
+        let u = unit.trimmingCharacters(in: .whitespaces)
+        let fields = APIClient.HabitFields(
+            title: trimmed,
+            frequency: Schedule.frequency(for: days.isEmpty ? nil : days),
+            kind: kind.rawValue,
+            goal: counted ? goal : nil,
+            unit: counted && !u.isEmpty ? u : nil
+        )
         Task {
-            let schedule: Set<Int>? = days.isEmpty ? nil : days
-            if let habit {
-                await model.update(habit, title: trimmed, days: schedule)
-            } else {
-                await model.addHabit(title: trimmed, days: schedule)
-            }
+            if let habit { await model.update(habit, fields: fields) } else { await model.addHabit(fields) }
             saving = false
             dismiss()
         }
+    }
+}
+
+private extension LocalizedStringKey {
+    /// The localized text of a key (for putting a suggestion into the text field).
+    var stringValue: String {
+        let mirror = Mirror(reflecting: self)
+        let key = mirror.children.first { $0.label == "key" }?.value as? String ?? ""
+        return NSLocalizedString(key, comment: "")
     }
 }

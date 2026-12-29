@@ -28,9 +28,9 @@ struct TodayHabitsView: View {
 
     var body: some View {
         if !entry.signedIn {
-            message("Open \(AppInfo.name) to log in")
+            message(String(localized: "Open \(AppInfo.name) to log in"))
         } else if habits.isEmpty {
-            message("No habits yet")
+            message(String(localized: "No habits yet."))
         } else {
             VStack(alignment: .leading, spacing: family == .systemSmall ? 5 : 6) {
                 header
@@ -49,9 +49,9 @@ struct TodayHabitsView: View {
 
     /// Open habits first so the ones you still need are always visible.
     private var sorted: [Habit] {
-        let key = entry.snapshot?.date ?? Day.todayKey
-        let scheduled = habits.filter { $0.isDue(onKey: key) && !$0.isInactive }
-        return scheduled.filter { !$0.isCompleted && !$0.isSkipped } + scheduled.filter(\.isCompleted) + scheduled.filter(\.isSkipped)
+        let date = Day.date(entry.snapshot?.date ?? Day.todayKey) ?? Date()
+        let counted = habits.due(on: date)
+        return counted.filter { !$0.isCompleted } + counted.filter { $0.isCompleted }
     }
 
     private var header: some View {
@@ -79,7 +79,12 @@ struct TodayHabitsView: View {
                         .foregroundStyle(habit.isSkipped ? Brand.muted : Brand.ink)
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    if habit.isCompleted {
+                    if habit.isNumeric && habit.kind == .build {
+                        Text("\(habit.value ?? 0)/\(habit.goal)").font(.mono(9)).foregroundStyle(Brand.muted)
+                    }
+                    if habit.isSlipped {
+                        Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Brand.red)
+                    } else if habit.isCompleted {
                         Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Palette.current.accentColor)
                     }
                 }

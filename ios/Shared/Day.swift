@@ -39,11 +39,31 @@ enum Day {
 
     static func isToday(_ date: Date) -> Bool { calendar.isDateInToday(date) }
 
+    /// The language the app is shown in (en/de/es), for month and weekday names.
+    static var appLocale: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+
+    private static var formatters: [String: DateFormatter] = [:]
+    private static let formatterLock = NSLock()
+
+    /// Display formatting in the app's language (same pattern order in every language).
     static func format(_ date: Date, _ template: String) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = template
+        let id = template + "|" + appLocale.identifier
+        formatterLock.lock(); defer { formatterLock.unlock() }
+        let f: DateFormatter
+        if let cached = formatters[id] { f = cached } else {
+            f = DateFormatter()
+            f.locale = appLocale
+            f.dateFormat = template
+            formatters[id] = f
+        }
+        f.timeZone = .current
         return f.string(from: date)
+    }
+
+    /// Short month names (Jan…Dec) in the app's language.
+    static var shortMonthNames: [String] {
+        let f = DateFormatter(); f.locale = appLocale
+        return f.shortStandaloneMonthSymbols
     }
 
     /// Days of the week (Mon–Sun) that contain `date`.

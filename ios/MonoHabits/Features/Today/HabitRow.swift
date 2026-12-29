@@ -23,8 +23,13 @@ struct HabitRow: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if habit.kind == .avoid {
+                        Image(systemName: "nosign").font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(habit.isSlipped ? Brand.red : Brand.muted)
+                            .accessibilityHidden(true)
+                    }
                     Text(habit.title)
-                        .font(.sans(18, weight: habit.isCompleted ? .heavy : .regular))
+                        .font(.sans(18, weight: habit.isCompleted && habit.kind == .build ? .heavy : .regular))
                         .tracking(-0.3)
                         .strikethrough(habit.isSkipped, color: Brand.muted)
                         .foregroundStyle(habit.isSkipped ? Brand.muted : Brand.ink)
@@ -32,7 +37,8 @@ struct HabitRow: View {
                     Spacer(minLength: 4)
                     Text(statusLabel)
                         .font(.mono(9))
-                        .foregroundStyle(habit.isCompleted ? Palette.current.accentColor : Brand.muted)
+                        .foregroundStyle(habit.isSlipped ? Brand.red : habit.isCompleted && habit.kind == .build ? Palette.current.accentColor : Brand.muted)
+                        .contentTransition(.numericText())
                 }
                 if showSchedule, let label = Schedule.label(habit.frequency) {
                     Text(label.uppercased()).font(.mono(8)).foregroundStyle(Brand.muted)
@@ -54,20 +60,44 @@ struct HabitRow: View {
         })
         .sensoryFeedback(.impact(weight: .heavy), trigger: holdTick)
         .sensoryFeedback(trigger: habit.status) { _, new in
-            new == .completed ? .impact(flexibility: .rigid, intensity: 0.9) : .impact(weight: .light)
+            switch new {
+            case .completed: .impact(flexibility: .rigid, intensity: 0.9)
+            case .slipped: .warning
+            default: .impact(weight: .light)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(habit.title)
-        .accessibilityValue(habit.isCompleted ? "Done" : habit.isSkipped ? "Skipped" : "Not done")
+        .accessibilityValue(accessibilityStatus)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Double-tap to toggle")
         .accessibilityAction(named: "Options") { onLongPress?() }
     }
 
+    /// Fewest words: a number for counted habits, a short word otherwise.
     private var statusLabel: String {
-        if habit.isCompleted { return "DONE" }
-        if habit.isSkipped { return "SKIP" }
-        return ""
+        if habit.isSkipped { return String(localized: "SKIP") }
+        if habit.isNumeric {
+            let v = habit.value ?? 0
+            let unit = habit.unit.map { " \($0.uppercased())" } ?? ""
+            return habit.kind == .avoid ? (v > 0 ? "\(v)\(unit)" : "") : "\(v)/\(habit.goal)\(unit)"
+        }
+        if habit.kind == .avoid { return habit.isSlipped ? "✕" : "" }
+        return habit.isCompleted ? String(localized: "DONE") : ""
+    }
+
+    private var accessibilityStatus: String {
+        if habit.isSkipped { return String(localized: "Skipped") }
+        if habit.kind == .avoid { return habit.isSlipped ? String(localized: "Slipped") : String(localized: "Clean") }
+        if habit.isNumeric { return "\(habit.value ?? 0) / \(habit.goal)" }
+        return habit.isCompleted ? String(localized: "Done") : String(localized: "Not done")
+    }
+
+    /// 0…1 fill of the lane bar.
+    private var fill: Double {
+        if habit.kind == .avoid { return habit.isSlipped ? 1 : 0 }
+        if habit.isNumeric && !habit.isCompleted { return min(1, Double(habit.value ?? 0) / Double(max(habit.goal, 1))) }
+        return habit.isCompleted ? 1 : 0
     }
 
     private var laneBar: some View {
@@ -78,10 +108,11 @@ struct HabitRow: View {
                 Rectangle().fill(Brand.hairline).frame(height: 1)
             }
             Rectangle()
-                .fill(Palette.current.accentColor)
+                .fill(habit.isSlipped ? Brand.red : Palette.current.accentColor)
                 .frame(height: 5)
-                .scaleEffect(x: habit.isCompleted ? 1 : 0, y: 1, anchor: .leading)
-                .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.22), value: habit.isCompleted)
+                .opacity(habit.isNumeric && !habit.isCompleted && habit.kind == .build ? 0.55 : 1)
+                .scaleEffect(x: fill, y: 1, anchor: .leading)
+                .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.22), value: fill)
         }
         .frame(height: 5)
     }

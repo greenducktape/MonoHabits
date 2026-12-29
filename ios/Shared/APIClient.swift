@@ -207,16 +207,50 @@ final class APIClient {
     // MARK: - Habits
 
     func habits(on date: String) async throws -> [Habit] {
-        try await call("GET", "api/habits?date=\(date)&include_inactive=1")
+        try await call("GET", "api/habits?date=\(date)")
     }
 
     func archivedHabits() async throws -> [Habit] {
         try await call("GET", "api/habits/archived")
     }
 
-    func createHabit(title: String, frequency: String = "daily") async throws -> Int {
-        let res: CreatedResponse = try await call("POST", "api/habits", body: ["title": title, "frequency": frequency])
+    /// Fields of a habit the user edits. `goal` nil = default (1 for build, 0 for avoid).
+    struct HabitFields: Encodable {
+        var title: String
+        var frequency: String = "daily"
+        var kind: String = HabitKind.build.rawValue
+        var goal: Int?
+        var unit: String?
+
+        enum CodingKeys: String, CodingKey { case title, frequency, kind, goal, unit }
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(title, forKey: .title)
+            try c.encode(frequency, forKey: .frequency)
+            try c.encode(kind, forKey: .kind)
+            // Explicit nulls so the server resets goal/unit when they're cleared.
+            if let goal { try c.encode(goal, forKey: .goal) } else { try c.encodeNil(forKey: .goal) }
+            if let unit { try c.encode(unit, forKey: .unit) } else { try c.encodeNil(forKey: .unit) }
+        }
+    }
+
+    func createHabit(_ fields: HabitFields) async throws -> Int {
+        let res: CreatedResponse = try await call("POST", "api/habits", body: fields)
         return res.id
+    }
+
+    func createHabit(title: String, frequency: String = "daily") async throws -> Int {
+        try await createHabit(HabitFields(title: title, frequency: frequency))
+    }
+
+    func updateHabit(id: Int, fields: HabitFields) async throws {
+        try await fire("PUT", "api/habits/\(id)", body: fields)
+    }
+
+    /// Numeric habits: set the amount logged for a day.
+    func setValue(id: Int, date: String, value: Int) async throws -> StatusResponse {
+        struct Body: Encodable { let date: String; let value: Int }
+        return try await call("POST", "api/habits/\(id)/value", body: Body(date: date, value: value))
     }
 
     /// Returns false when the server doesn't support ordering yet (older deploy).

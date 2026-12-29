@@ -206,7 +206,7 @@ struct YearReviewCard: View {
         }
     }
 
-    private func cell(_ label: String, _ value: String) -> some View {
+    private func cell(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Eyebrow(text: label)
             Text(value).font(.serif(26)).lineLimit(1).minimumScaleFactor(0.6)
@@ -216,7 +216,7 @@ struct YearReviewCard: View {
         .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 2))
     }
 
-    private func line(_ label: String, _ title: String, _ value: String) -> some View {
+    private func line(_ label: LocalizedStringKey, _ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 1) {
                 Eyebrow(text: label)

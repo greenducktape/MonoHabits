@@ -18,7 +18,7 @@ struct WallView: View {
                     Text("Milestones.")
                         .font(.display(34)).tracking(-1.5)
                         .padding(.top, 18)
-                    Text("The big goals your habits train for. Set one as current and it shows on Today.")
+                    Text("The current goal shows on Today.")
                         .font(.sans(15)).foregroundStyle(Brand.muted)
                         .padding(.top, 4)
 
@@ -118,9 +118,9 @@ struct MilestoneSheet: View {
 
             if let m = milestone {
                 VStack(spacing: 0) {
-                    option("Set as current", sub: "Shows on Today", on: m.status == .active) { set(.active) }
-                    option("Mark finished", sub: nil, on: m.status == .completed) { set(.completed) }
-                    option("Not started", sub: nil, on: m.status == .locked) { set(.locked) }
+                    option("Current", on: m.status == .active) { set(.active) }
+                    option("Finished", on: m.status == .completed) { set(.completed) }
+                    option("Not started", on: m.status == .locked) { set(.locked) }
                 }
                 .padding(.top, 18)
             }
@@ -155,11 +155,10 @@ struct MilestoneSheet: View {
         }
     }
 
-    private func option(_ label: String, sub: String?, on: Bool, _ action: @escaping () -> Void) -> some View {
+    private func option(_ label: LocalizedStringKey, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline) {
                 Text(label).font(.sans(17, weight: on ? .heavy : .regular))
-                if let sub { Text(sub.uppercased()).font(.mono(8)).foregroundStyle(Brand.muted) }
                 Spacer()
                 Image(systemName: on ? "largecircle.fill.circle" : "circle")
                     .font(.system(size: 16, weight: .light))

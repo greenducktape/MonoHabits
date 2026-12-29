@@ -29,6 +29,15 @@ extension KeyedDecodingContainer {
 enum HabitStatus: String, Codable, Hashable {
     case completed
     case skipped
+    /// Numeric habit with some progress, below its goal.
+    case partial
+    /// Avoid habit: it happened (smoked, fast food…).
+    case slipped
+}
+
+/// Build = do it (read, workout). Avoid = don't do it (smoking, fast food).
+enum HabitKind: String, Codable, Hashable {
+    case build, avoid
 }
 
 struct Habit: Codable, Identifiable, Hashable {
@@ -36,50 +45,113 @@ struct Habit: Codable, Identifiable, Hashable {
     var title: String
     var frequency: String
     var status: HabitStatus?
+    var kind: HabitKind = .build
+    /// Build: amount needed to count as done (default 1 — one page counts).
+    /// Avoid: amount allowed per day (default 0).
+    var goal: Int = 1
+    /// Set for habits tracked as a number ("pages", "glasses", "times").
+    var unit: String?
+    /// Amount logged on the shown day (numeric habits).
+    var value: Int?
+    /// False on days before the habit existed: shown, but not counted.
+    var started = true
     /// Server-side position (nil on backends without sort_order).
     var sortOrder: Int?
-    /// Not touched for 30+ days; the server hides these unless asked.
-    var isInactive = false
 
-    var isCompleted: Bool { status == .completed }
     var isSkipped: Bool { status == .skipped }
+    /// Done for the day under the shared rules (see backend habitLogic.ts):
+    /// build → completed; avoid → no slip.
+    var isCompleted: Bool {
+        switch kind {
+        case .build: status == .completed
+        case .avoid: status != .slipped && status != .skipped
+        }
+    }
+    var isSlipped: Bool { status == .slipped }
+    /// Tracked as an amount (stepper) rather than a single tap.
+    var isNumeric: Bool { unit != nil || (kind == .build ? goal > 1 : goal > 0) }
 
-    init(id: Int, title: String, frequency: String = "daily", status: HabitStatus? = nil) {
+    init(id: Int, title: String, frequency: String = "daily", status: HabitStatus? = nil,
+         kind: HabitKind = .build, goal: Int? = nil, unit: String? = nil, value: Int? = nil) {
         self.id = id
         self.title = title
         self.frequency = frequency
         self.status = status
+        self.kind = kind
+        self.goal = goal ?? (kind == .avoid ? 0 : 1)
+        self.unit = unit
+        self.value = value
     }
 
-    enum CodingKeys: String, CodingKey { case id, title, frequency, status, sortOrder = "sort_order", isInactive = "inactive" }
+    enum CodingKeys: String, CodingKey {
+        case id, title, frequency, status, kind, goal, unit, value, started, sortOrder = "sort_order"
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.flexInt(.id)
         sortOrder = c.flexIntIfPresent(.sortOrder)
-        isInactive = (try? c.decode(Bool.self, forKey: .isInactive)) ?? false
         title = (try? c.decode(String.self, forKey: .title)) ?? ""
         frequency = (try? c.decode(String.self, forKey: .frequency)) ?? "daily"
-        if let raw = try? c.decodeIfPresent(String.self, forKey: .status) {
-            status = HabitStatus(rawValue: raw)
-        } else {
-            status = nil
+        status = (try? c.decodeIfPresent(String.self, forKey: .status)).flatMap { $0.flatMap(HabitStatus.init(rawValue:)) }
+        kind = (try? c.decodeIfPresent(String.self, forKey: .kind)).flatMap { $0.flatMap(HabitKind.init(rawValue:)) } ?? .build
+        goal = c.flexIntIfPresent(.goal) ?? (kind == .avoid ? 0 : 1)
+        unit = (try? c.decodeIfPresent(String.self, forKey: .unit)) ?? nil
+        if unit?.isEmpty == true { unit = nil }
+        value = c.flexIntIfPresent(.value)
+        started = (try? c.decode(Bool.self, forKey: .started)) ?? true
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(title, forKey: .title)
+        try c.encode(frequency, forKey: .frequency)
+        try c.encodeIfPresent(status?.rawValue, forKey: .status)
+        try c.encode(kind.rawValue, forKey: .kind)
+        try c.encode(goal, forKey: .goal)
+        try c.encodeIfPresent(unit, forKey: .unit)
+        try c.encodeIfPresent(value, forKey: .value)
+        try c.encode(started, forKey: .started)
+        try c.encodeIfPresent(sortOrder, forKey: .sortOrder)
+    }
+
+    /// What a tap does (mirrors backend /toggle): build → done ⇄ not done
+    /// (numeric jumps to the goal); avoid → slipped ⇄ clean.
+    func toggled() -> Habit {
+        var h = self
+        switch kind {
+        case .build:
+            let done = status == .completed
+            h.status = done ? nil : .completed
+            h.value = done ? nil : (isNumeric ? goal : nil)
+        case .avoid:
+            let slipped = status == .slipped
+            h.status = slipped ? nil : .slipped
+            h.value = slipped ? nil : goal + 1
+        }
+        return h
+    }
+
+    /// Status implied by a logged amount (mirrors backend statusForValue).
+    func status(forValue v: Int) -> HabitStatus? {
+        switch kind {
+        case .avoid: return v > goal ? .slipped : (v == 0 ? nil : .completed)
+        case .build: return v <= 0 ? nil : (v >= goal ? .completed : .partial)
         }
     }
 }
 
 struct StatusResponse: Decodable {
     let status: HabitStatus?
+    let value: Int?
 
-    enum CodingKeys: String, CodingKey { case status }
+    enum CodingKeys: String, CodingKey { case status, value }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        if let raw = try? c.decodeIfPresent(String.self, forKey: .status) {
-            status = HabitStatus(rawValue: raw)
-        } else {
-            status = nil
-        }
+        status = (try? c.decodeIfPresent(String.self, forKey: .status)).flatMap { $0.flatMap(HabitStatus.init(rawValue:)) }
+        value = c.flexIntIfPresent(.value)
     }
 }
 
@@ -96,8 +168,15 @@ struct CreatedResponse: Decodable {
 
 /// ISO weekdays: 1 = Monday … 7 = Sunday. Stored as "daily" or "weekly:1,3,5".
 enum Schedule {
-    static let shortNames = ["M", "T", "W", "T", "F", "S", "S"]
-    static let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    /// Monday-first weekday names in the app's language.
+    static var shortNames: [String] { mondayFirst(\.veryShortStandaloneWeekdaySymbols) }
+    static var names: [String] { mondayFirst(\.shortStandaloneWeekdaySymbols) }
+
+    private static func mondayFirst(_ kp: KeyPath<DateFormatter, [String]>) -> [String] {
+        let f = DateFormatter(); f.locale = Day.appLocale
+        let s = f[keyPath: kp] // Sunday-first
+        return Array(s[1...]) + [s[0]]
+    }
 
     static func days(from frequency: String) -> Set<Int>? {
         guard frequency.hasPrefix("weekly:") else { return nil }
@@ -112,8 +191,8 @@ enum Schedule {
 
     static func label(_ frequency: String) -> String? {
         guard let days = days(from: frequency) else { return nil }
-        if days == [1, 2, 3, 4, 5] { return "Weekdays" }
-        if days == [6, 7] { return "Weekends" }
+        if days == [1, 2, 3, 4, 5] { return String(localized: "Weekdays") }
+        if days == [6, 7] { return String(localized: "Weekends") }
         return days.sorted().map { names[$0 - 1] }.joined(separator: " · ")
     }
 }
@@ -131,9 +210,19 @@ extension Habit {
     }
 }
 
+extension Habit {
+    /// Counts toward the day: existed, not skipped, and scheduled (or logged anyway).
+    /// Same rule as the backend, so Today and the heatmap agree.
+    func counts(on date: Date) -> Bool {
+        guard started, !isSkipped else { return false }
+        if isDue(on: date) { return true }
+        return kind == .build ? status != nil : status == .slipped
+    }
+}
+
 extension Array where Element == Habit {
-    /// Habits that count for `date`: scheduled that day and not skipped.
-    func due(on date: Date) -> [Habit] { filter { $0.isDue(on: date) && !$0.isSkipped && !$0.isInactive } }
+    /// Habits that count for `date`.
+    func due(on date: Date) -> [Habit] { filter { $0.counts(on: date) } }
 }
 
 // MARK: - Stats
@@ -177,29 +266,39 @@ struct Stats: Codable, Hashable {
 }
 
 struct DayCompletion: Decodable, Hashable {
+    enum Outcome: String { case done, missed, skipped }
+
     let title: String
     let status: HabitStatus?
+    let outcome: Outcome
+    let value: Int?
+    let goal: Int?
+    let unit: String?
 
-    enum CodingKeys: String, CodingKey { case title, status }
+    enum CodingKeys: String, CodingKey { case title, status, outcome, value, goal, unit }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         title = (try? c.decode(String.self, forKey: .title)) ?? ""
         status = (try? c.decodeIfPresent(String.self, forKey: .status)).flatMap { $0.flatMap(HabitStatus.init(rawValue:)) }
+        let raw = (try? c.decodeIfPresent(String.self, forKey: .outcome)) ?? nil
+        outcome = raw.flatMap(Outcome.init(rawValue:)) ?? (status == .completed ? .done : status == .skipped ? .skipped : .missed)
+        value = c.flexIntIfPresent(.value)
+        goal = c.flexIntIfPresent(.goal)
+        unit = (try? c.decodeIfPresent(String.self, forKey: .unit)) ?? nil
     }
 }
 
 struct DayDetail: Decodable {
     let completions: [DayCompletion]
-    let monthTotal: Int
-    /// Newer backends: denominator for this day (excludes unscheduled habits).
-    let dayTotal: Int?
+    let done: Int
+    let total: Int
 
-    enum CodingKeys: String, CodingKey { case completions, monthTotal, dayTotal }
+    enum CodingKeys: String, CodingKey { case completions, monthTotal, dayTotal, done }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         completions = (try? c.decode([DayCompletion].self, forKey: .completions)) ?? []
-        monthTotal = c.flexIntIfPresent(.monthTotal) ?? 0
-        dayTotal = c.flexIntIfPresent(.dayTotal)
+        done = c.flexIntIfPresent(.done) ?? completions.filter { $0.outcome == .done }.count
+        total = c.flexIntIfPresent(.dayTotal) ?? c.flexIntIfPresent(.monthTotal) ?? completions.count
     }
 }
 

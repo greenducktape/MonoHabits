@@ -37,9 +37,9 @@ struct LoginView: View {
 
     private var title: String {
         switch mode {
-        case .login: "Log in"
-        case .register: "Create account"
-        case .reset: codeSent ? "New password" : "Reset password"
+        case .login: String(localized: "Log in")
+        case .register: String(localized: "Create account")
+        case .reset: codeSent ? String(localized: "New password") : String(localized: "Reset password")
         }
     }
 
@@ -67,7 +67,7 @@ struct LoginView: View {
             if let success { message(success, color: accent) }
 
             VStack(spacing: 6) {
-                field("Email", text: $email, field: .email)
+                field(String(localized: "Email"), text: $email, field: .email)
                     .keyboardType(.emailAddress)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
@@ -77,7 +77,7 @@ struct LoginView: View {
                     .disabled(mode == .reset && codeSent)
 
                 if mode == .reset && (codeSent || !emailReset) {
-                    field(emailReset ? "6-digit code from the email" : "Recovery code", text: $code, field: .code)
+                    field(emailReset ? String(localized: "6-digit code from the email") : String(localized: "Recovery code"), text: $code, field: .code)
                         .keyboardType(emailReset ? .numberPad : .default)
                         .textContentType(.oneTimeCode)
                         .textInputAutocapitalization(.characters)
@@ -85,7 +85,7 @@ struct LoginView: View {
                 }
 
                 if mode != .reset || codeSent || !emailReset {
-                    field(mode == .reset ? "New password" : "Password", text: $password, field: .password, secure: true)
+                    field(mode == .reset ? String(localized: "New password") : String(localized: "Password"), text: $password, field: .password, secure: true)
                         .textContentType(mode == .login ? .password : .newPassword)
                         .submitLabel(.go)
                         .onSubmit(submit)
@@ -102,11 +102,11 @@ struct LoginView: View {
             .padding(.top, 26)
 
             VStack(alignment: .leading, spacing: 14) {
-                if mode == .login { link("Forgot password?") { switchTo(.reset) } }
-                if mode == .reset && codeSent { link("Send a new code") { codeSent = false; code = "" } }
-                link(mode == .reset ? "Back to log in"
-                     : mode == .register ? "Have an account? Log in"
-                     : "New here? Create an account") {
+                if mode == .login { link(String(localized: "Forgot password?")) { switchTo(.reset) } }
+                if mode == .reset && codeSent { link(String(localized: "Send a new code")) { codeSent = false; code = "" } }
+                link(mode == .reset ? String(localized: "Back to log in")
+                     : mode == .register ? String(localized: "Have an account? Log in")
+                     : String(localized: "New here? Create an account")) {
                     switchTo(mode == .login ? .register : .login)
                 }
             }
@@ -116,9 +116,9 @@ struct LoginView: View {
 
     private var buttonTitle: String {
         switch mode {
-        case .login: "Log in"
-        case .register: "Create account"
-        case .reset: (emailReset && !codeSent) ? "Email me a code" : "Set new password"
+        case .login: String(localized: "Log in")
+        case .register: String(localized: "Create account")
+        case .reset: (emailReset && !codeSent) ? String(localized: "Email me a code") : String(localized: "Set new password")
         }
     }
 
@@ -134,7 +134,7 @@ struct LoginView: View {
                 .overlay(alignment: .top) { Rectangle().fill(Brand.ink).frame(height: 1) }
                 .rule(Brand.ink)
             HStack(spacing: 10) {
-                Button { UIPasteboard.general.string = rc; model.show("Copied") } label: { Text("Copy") }
+                Button { UIPasteboard.general.string = rc; model.show(String(localized: "Copied")) } label: { Text("Copy") }
                     .buttonStyle(.brutal(Brand.paper, Brand.ink, compact: true))
                 ShareLink(item: "\(AppInfo.name) recovery code: \(rc)") { Text("Share").frame(maxWidth: .infinity) }
                     .buttonStyle(.brutal(Brand.paper, Brand.ink, compact: true))
@@ -191,7 +191,7 @@ struct LoginView: View {
         error = nil
         success = nil
         let mail = email.trimmingCharacters(in: .whitespaces)
-        guard mail.contains("@") else { error = "Enter a valid email."; return }
+        guard mail.contains("@") else { error = String(localized: "Enter a valid email."); return }
 
         // Email reset, step 1: just send the code.
         if mode == .reset && emailReset && !codeSent {
@@ -209,11 +209,11 @@ struct LoginView: View {
         }
 
         guard password.count >= (mode == .login ? 1 : 8) else {
-            error = mode == .login ? "Enter your password." : "Password must be at least 8 characters."
+            error = mode == .login ? String(localized: "Enter your password.") : String(localized: "Password must be at least 8 characters.")
             return
         }
         if mode == .reset && code.trimmingCharacters(in: .whitespaces).isEmpty {
-            error = "Enter the code."
+            error = String(localized: "Enter the code.")
             return
         }
         loading = true
@@ -240,7 +240,7 @@ struct LoginView: View {
                         try await APIClient.shared.resetPassword(email: mail, recoveryCode: code, newPassword: password)
                     }
                     switchTo(.login)
-                    success = "Password changed. Log in with the new one."
+                    success = String(localized: "Password changed. Log in with the new one.")
                     password = ""
                 }
             } catch {

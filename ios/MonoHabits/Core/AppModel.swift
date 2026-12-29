@@ -113,7 +113,7 @@ final class AppModel {
     }
 
     func deleteAccount(password: String) async {
-        guard !password.isEmpty else { show("Enter your password", isError: true); return }
+        guard !password.isEmpty else { show(String(localized: "Enter your password"), isError: true); return }
         do {
             try await api.deleteAccount(password: password)
             Cache.clearAll()
@@ -121,9 +121,9 @@ final class AppModel {
             habits = []; stats = nil; milestones = []; archived = []; activeMilestone = nil
             WidgetCenter.shared.reloadAllTimelines()
             phase = .signedOut
-            show("Account deleted")
+            show(String(localized: "Account deleted"))
         } catch let e as APIError where e.status == 404 {
-            show("Account deletion needs the latest server version", isError: true)
+            show(String(localized: "Account deletion needs the latest server version"), isError: true)
         } catch {
             handle(error)
         }
@@ -187,17 +187,36 @@ final class AppModel {
 
     func toggle(_ habit: Habit) {
         let date = selectedKey
-        let newStatus: HabitStatus? = habit.isCompleted ? nil : .completed
-        mutate(habit.id, status: newStatus)
+        let next = habit.toggled()
+        replace(next)
         Task {
             // Server must match what's on screen before a flip is sent.
             if !PendingChanges.isEmpty { await syncPending() }
             do {
                 let status = try await api.toggle(id: habit.id, date: date)
                 PendingChanges.clear(habitID: habit.id, date: date)
-                if date == selectedKey { mutate(habit.id, status: status) }
+                if date == selectedKey { mutate(habit.id, status: status, value: next.value) }
             } catch {
-                queueOrRevert(error, habit: habit, date: date, intended: newStatus)
+                queueOrRevert(error, habit: habit, date: date, intended: next.status)
+            }
+        }
+    }
+
+    /// Numeric habits: log an amount (0 clears the day).
+    func setValue(_ habit: Habit, _ value: Int) {
+        let date = selectedKey
+        let v = max(0, value)
+        var next = habit
+        next.value = v == 0 ? nil : v
+        next.status = habit.status(forValue: v)
+        replace(next)
+        Task {
+            do {
+                let res = try await api.setValue(id: habit.id, date: date, value: v)
+                if date == selectedKey { mutate(habit.id, status: res.status, value: res.value) }
+            } catch {
+                if date == selectedKey { replace(habit) }
+                handle(error)
             }
         }
     }
@@ -205,14 +224,14 @@ final class AppModel {
     func skip(_ habit: Habit) {
         let date = selectedKey
         let newStatus: HabitStatus? = habit.isSkipped ? nil : .skipped
-        mutate(habit.id, status: newStatus)
+        mutate(habit.id, status: newStatus, value: nil)
         Task {
             // Server must match what's on screen before a flip is sent.
             if !PendingChanges.isEmpty { await syncPending() }
             do {
                 let status = try await api.skip(id: habit.id, date: date)
                 PendingChanges.clear(habitID: habit.id, date: date)
-                if date == selectedKey { mutate(habit.id, status: status) }
+                if date == selectedKey { mutate(habit.id, status: status, value: nil) }
             } catch {
                 queueOrRevert(error, habit: habit, date: date, intended: newStatus)
             }
@@ -226,10 +245,10 @@ final class AppModel {
             pendingCount = PendingChanges.all.count
             if !shownOfflineNotice {
                 shownOfflineNotice = true
-                show("Offline. Ticks will sync later.")
+                show(String(localized: "Offline. Ticks will sync later."))
             }
         } else {
-            if date == selectedKey { mutate(habit.id, status: habit.status) }
+            if date == selectedKey { replace(habit) }
             handle(error)
         }
     }
@@ -245,45 +264,53 @@ final class AppModel {
             shownOfflineNotice = false
             statsStale = true
             HabitHistory.invalidate()
-            show("Synced \(n) offline change\(n == 1 ? "" : "s")")
+            show(String(localized: "Synced \(n)"))
         }
     }
 
-    private func mutate(_ id: Int, status: HabitStatus?) {
+    private func mutate(_ id: Int, status: HabitStatus?, value: Int?) {
         guard let i = habits.firstIndex(where: { $0.id == id }) else { return }
-        habits[i].status = status
-        if status != nil { habits[i].isInactive = false } // logging revives it
+        var h = habits[i]
+        h.status = status
+        h.value = status == nil ? nil : value
+        if status != nil { h.started = true } // logging a day makes the habit count from then on
+        replace(h)
+    }
+
+    /// Swap in a changed habit and refresh everything that depends on it.
+    private func replace(_ habit: Habit) {
+        guard let i = habits.firstIndex(where: { $0.id == habit.id }) else { return }
+        habits[i] = habit
         statsStale = true
         HabitHistory.invalidate()
         persistSnapshot()
     }
 
-    func addHabit(title: String, days: Set<Int>? = nil) async {
-        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { return }
-        let frequency = Schedule.frequency(for: days)
+    func addHabit(_ fields: APIClient.HabitFields) async {
+        var f = fields
+        f.title = String(f.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        guard !f.title.isEmpty else { return }
         do {
-            let id = try await api.createHabit(title: String(clean.prefix(100)), frequency: frequency)
-            habits.insert(Habit(id: id, title: clean, frequency: frequency), at: 0)
+            let id = try await api.createHabit(f)
+            habits.insert(Habit(id: id, title: f.title, frequency: f.frequency,
+                                kind: HabitKind(rawValue: f.kind) ?? .build, goal: f.goal, unit: f.unit), at: 0)
             persistSnapshot()
         } catch {
             handle(error)
         }
     }
 
-    func update(_ habit: Habit, title: String, days: Set<Int>?) async {
-        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let frequency = Schedule.frequency(for: days)
-        guard !clean.isEmpty, clean != habit.title || frequency != habit.frequency else { return }
-        if let i = habits.firstIndex(where: { $0.id == habit.id }) {
-            habits[i].title = clean
-            habits[i].frequency = frequency
-        }
+    func update(_ habit: Habit, fields: APIClient.HabitFields) async {
+        var f = fields
+        f.title = String(f.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        guard !f.title.isEmpty else { return }
         do {
-            try await api.updateHabit(id: habit.id, title: String(clean.prefix(100)), frequency: frequency)
-            persistSnapshot()
+            try await api.updateHabit(id: habit.id, fields: f)
+            // Goal/type changes re-evaluate history on the server: reload the day.
+            await loadHabits(showSpinner: false)
+            statsStale = true
+            HabitHistory.invalidate()
         } catch {
-            if let i = habits.firstIndex(where: { $0.id == habit.id }) { habits[i] = habit }
             handle(error)
         }
     }
@@ -327,7 +354,7 @@ final class AppModel {
         Task {
             do {
                 try await api.archiveHabit(id: habit.id)
-                show("Archived “\(habit.title)”", action: ("Undo", { [weak self] in
+                show(String(localized: "Archived “\(habit.title)”"), action: (String(localized: "Undo"), { [weak self] in
                     guard let self else { return }
                     Task { await self.restore(habit) }
                 }))
@@ -348,7 +375,7 @@ final class AppModel {
             try await api.restoreHabit(id: habit.id)
             archived.removeAll { $0.id == habit.id }
             await loadHabits(showSpinner: false)
-            show("Restored “\(habit.title)”")
+            show(String(localized: "Restored “\(habit.title)”"))
         } catch {
             handle(error)
         }
@@ -496,7 +523,7 @@ final class AppModel {
             try await api.resetAllData()
             Cache.clearAll()
             await refreshAll()
-            show("All data deleted")
+            show(String(localized: "All data deleted"))
         } catch { handle(error) }
     }
 
@@ -505,7 +532,7 @@ final class AppModel {
             try await api.loadSampleData()
             Cache.clearAll()
             await refreshAll()
-            show("Sample data loaded")
+            show(String(localized: "Sample data loaded"))
         } catch { handle(error) }
     }
 

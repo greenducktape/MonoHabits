@@ -77,6 +77,8 @@ enum PendingChanges {
         case (let a, let b) where a == b: return
         // toggle: nil→completed, skipped→completed, completed→nil
         case (_, .completed), (.completed, nil): _ = try await api.toggle(id: c.habitID, date: c.date)
+        // avoid habits: toggle flips clean ⇄ slipped
+        case (_, .slipped), (.slipped, nil): _ = try await api.toggle(id: c.habitID, date: c.date)
         // skip: nil→skipped, completed→skipped, skipped→nil
         case (_, .skipped), (.skipped, nil): _ = try await api.skip(id: c.habitID, date: c.date)
         default: return

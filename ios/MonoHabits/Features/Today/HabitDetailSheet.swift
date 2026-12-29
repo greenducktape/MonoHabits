@@ -24,23 +24,45 @@ enum HabitHistory {
 
 struct HabitStats {
     let days: [String: HabitStatus]
+    let kind: HabitKind
     let currentStreak: Int
     let bestStreak: Int
+    /// Build: times done. Avoid: slips.
     let completed: Int
     let skipped: Int
     let firstDay: Date?
+    private let span: Int
 
-    /// Skipped days are rest days: they neither extend nor break a streak.
-    init(days: [String: HabitStatus], today: Date = Date()) {
+    /// Build habits: skipped days are rest days (they neither extend nor break a
+    /// streak); partial progress breaks it. Avoid habits: streak = clean days in a row.
+    init(days: [String: HabitStatus], kind: HabitKind = .build, today: Date = Date()) {
         self.days = days
-        completed = days.values.filter { $0 == .completed }.count
+        self.kind = kind
         skipped = days.values.filter { $0 == .skipped }.count
         firstDay = days.keys.min().flatMap(Day.date)
+        let end = Day.startOfDay(today)
+        span = firstDay.map { (Day.calendar.dateComponents([.day], from: $0, to: end).day ?? 0) + 1 } ?? 0
 
-        var cursor = Day.startOfDay(today)
+        if kind == .avoid {
+            completed = days.values.filter { $0 == .slipped }.count
+            var best = 0, run = 0
+            if let first = firstDay {
+                var d = first
+                while d <= end {
+                    if days[Day.key(d)] == .slipped { run = 0 } else { run += 1; best = max(best, run) }
+                    d = Day.add(1, to: d)
+                }
+            }
+            currentStreak = run
+            bestStreak = best
+            return
+        }
+
+        completed = days.values.filter { $0 == .completed }.count
+        var cursor = end
         if days[Day.key(cursor)] == nil { cursor = Day.add(-1, to: cursor) } // today not logged yet
         var streak = 0
-        while let s = days[Day.key(cursor)] {
+        while let s = days[Day.key(cursor)], s == .completed || s == .skipped {
             if s == .completed { streak += 1 }
             cursor = Day.add(-1, to: cursor)
         }
@@ -49,12 +71,11 @@ struct HabitStats {
         var best = 0, run = 0
         if let first = firstDay {
             var d = first
-            let end = Day.startOfDay(today)
             while d <= end {
                 switch days[Day.key(d)] {
                 case .completed: run += 1; best = max(best, run)
                 case .skipped: break
-                case nil: run = 0
+                default: run = 0
                 }
                 d = Day.add(1, to: d)
             }
@@ -62,9 +83,12 @@ struct HabitStats {
         bestStreak = best
     }
 
-    /// Completed share of the days that were logged.
+    /// Build: done share of logged days. Avoid: clean share of days since tracking began.
     var rate: Int {
-        let logged = completed + skipped
+        if kind == .avoid {
+            return span > 0 ? Int((Double(span - completed) / Double(span) * 100).rounded()) : 100
+        }
+        let logged = days.values.filter { $0 != .skipped }.count + skipped
         return logged > 0 ? Int((Double(completed) / Double(logged) * 100).rounded()) : 0
     }
 }
@@ -97,10 +121,10 @@ struct HabitDetailSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     if let stats {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                            StatTile(label: "Streak", value: "\(stats.currentStreak)", unit: "days in a row")
-                            StatTile(label: "Best", value: "\(stats.bestStreak)", unit: "days in a row")
-                            StatTile(label: "Done", value: "\(stats.completed)", unit: "times total")
-                            StatTile(label: "Rate", value: "\(stats.rate)%", unit: "of logged days")
+                            StatTile(label: habit.kind == .avoid ? "Clean" : "Streak", value: "\(stats.currentStreak)", unit: "days")
+                            StatTile(label: "Best", value: "\(stats.bestStreak)", unit: "days")
+                            StatTile(label: habit.kind == .avoid ? "Slips" : "Done", value: "\(stats.completed)", unit: "total")
+                            StatTile(label: habit.kind == .avoid ? "Clean days" : "Rate", value: "\(stats.rate)%", unit: "")
                         }
                         .padding(.trailing, 4)
 
@@ -118,7 +142,7 @@ struct HabitDetailSheet: View {
                         .padding(.trailing, 4)
 
                         if let first = stats.firstDay {
-                            Text("Tracking since \(Day.format(first, "MMMM d, yyyy")). Skipped days don't break a streak.")
+                            Text("Since \(Day.format(first, "d MMM yyyy"))")
                                 .font(.serif(16))
                                 .foregroundStyle(Brand.ink.opacity(0.55))
                         }
@@ -137,7 +161,7 @@ struct HabitDetailSheet: View {
         .task {
             do {
                 let all = try await HabitHistory.load()
-                stats = HabitStats(days: all[habit.title] ?? [:])
+                stats = HabitStats(days: all[habit.title] ?? [:], kind: habit.kind)
             } catch let e {
                 error = e.localizedDescription
             }
@@ -164,7 +188,7 @@ struct HabitDetailSheet: View {
         }
     }
 
-    private func key(_ c: Color, _ label: String) -> some View {
+    private func key(_ c: Color, _ label: LocalizedStringKey) -> some View {
         HStack(spacing: 4) {
             Rectangle().fill(c).frame(width: 10, height: 10).overlay(Rectangle().strokeBorder(Brand.ink.opacity(0.2), lineWidth: 1))
             Text(label).font(.display(8)).textCase(.uppercase).foregroundStyle(Brand.ink.opacity(0.5))

@@ -77,7 +77,7 @@ struct TrendsView: View {
         selectedDay = DayRef(id: Day.key(date))
     }
 
-    private func statRow(_ label: String, _ value: String, _ unit: String, accent: Bool = false) -> some View {
+    private func statRow(_ label: LocalizedStringKey, _ value: String, _ unit: LocalizedStringKey, accent: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).font(.sans(16, weight: .medium))
             Spacer()
@@ -165,7 +165,6 @@ struct TrendsView: View {
             }
             Text("100%").font(.mono(8)).foregroundStyle(Brand.muted).padding(.leading, 6)
             Spacer()
-            Text(range == .year ? "TAP OR DRAG THE TRACK" : "TAP A DAY").font(.mono(8)).foregroundStyle(Brand.muted)
         }
     }
 }
@@ -173,9 +172,9 @@ struct TrendsView: View {
 // MARK: - Stat tile
 
 struct StatTile: View {
-    let label: String
+    let label: LocalizedStringKey
     let value: String
-    let unit: String
+    let unit: LocalizedStringKey
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {

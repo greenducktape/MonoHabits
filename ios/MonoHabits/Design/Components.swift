@@ -91,10 +91,15 @@ typealias SquarePressStyle = DimPressStyle
 
 /// Small uppercase mono label above content.
 struct Eyebrow: View {
-    let text: String
+    private let content: Text
     var color: Color = Brand.muted
+
+    init(text: LocalizedStringKey, color: Color = Brand.muted) { content = Text(text); self.color = color }
+    /// Already-localized or dynamic text (dates, names).
+    init(verbatim: String, color: Color = Brand.muted) { content = Text(verbatim: verbatim); self.color = color }
+
     var body: some View {
-        Text(text)
+        content
             .font(.mono(10))
             .textCase(.uppercase)
             .tracking(0.6)
@@ -103,9 +108,11 @@ struct Eyebrow: View {
 }
 
 struct SectionTitle: View {
-    let text: String
+    private let content: Text
+    init(text: LocalizedStringKey) { content = Text(text) }
+    init(verbatim: String) { content = Text(verbatim: verbatim) }
     var body: some View {
-        Text(text)
+        content
             .font(.mono(11))
             .textCase(.uppercase)
             .tracking(0.8)
@@ -120,7 +127,7 @@ struct SectionTitle: View {
 // MARK: - Screen header: bold caps title left, ink rule below
 
 struct ScreenHeader<Trailing: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -144,7 +151,7 @@ struct ScreenHeader<Trailing: View>: View {
 }
 
 extension ScreenHeader where Trailing == EmptyView {
-    init(title: String) {
+    init(title: LocalizedStringKey) {
         self.title = title
         self.trailing = { EmptyView() }
     }

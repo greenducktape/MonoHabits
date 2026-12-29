@@ -8,12 +8,14 @@ struct TodayView: View {
         case edit(Habit)
         case stats(Habit)
         case actions(Habit)
+        case value(Habit)
         var id: String {
             switch self {
             case .new: "new"
             case .edit(let h): "edit-\(h.id)"
             case .stats(let h): "stats-\(h.id)"
             case .actions(let h): "actions-\(h.id)"
+            case .value(let h): "value-\(h.id)"
             }
         }
     }
@@ -22,7 +24,6 @@ struct TodayView: View {
     @State private var showCalendar = false
     @State private var celebrate = 0
     @State private var reordering = false
-    @State private var showInactive = false
 
     private let rowInsets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
 
@@ -49,28 +50,14 @@ struct TodayView: View {
                     .onMove { model.move(from: $0, to: $1) }
                 } else {
                     ForEach(Array(dueToday.enumerated()), id: \.element.id) { i, h in habitRow(h, lane: i + 1) }
+                    // Not scheduled / not started yet this day: quiet, no heading.
                     if !notToday.isEmpty {
-                        Eyebrow(text: "Not scheduled \(model.isViewingToday ? "today" : "this day")")
-                            .padding(.top, 22).padding(.bottom, 2)
-                            .listRowInsets(rowInsets)
-                        ForEach(notToday) { habitRow($0, lane: 0).opacity(0.5) }
-                    }
-                    if !inactive.isEmpty {
-                        inactiveToggle.listRowInsets(rowInsets)
-                        if showInactive {
-                            ForEach(inactive) { habitRow($0, lane: 0).opacity(0.45) }
-                        }
+                        Color.clear.frame(height: 18).listRowInsets(rowInsets)
+                        ForEach(notToday) { habitRow($0, lane: 0).opacity(0.4) }
                     }
                 }
 
-                if !model.habits.isEmpty {
-                    Text("TAP: DONE · HOLD: SKIP, EDIT, STATS")
-                        .font(.mono(8))
-                        .foregroundStyle(Brand.muted)
-                        .padding(.top, 14)
-                        .padding(.bottom, 90)
-                        .listRowInsets(rowInsets)
-                }
+                Color.clear.frame(height: 90).listRowInsets(rowInsets)
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
@@ -97,10 +84,17 @@ struct TodayView: View {
                 let current = model.habits.first { $0.id == h.id } ?? h
                 HabitActionsSheet(habit: current, dateLabel: dateLabel,
                                   onStats: { sheet = .stats(current) },
-                                  onToggle: { toggle(current) },
+                                  onToggle: { current.isNumeric ? (sheet = .value(current)) : toggle(current) },
                                   onSkip: { model.skip(current) },
                                   onEdit: { sheet = .edit(current) },
                                   onArchive: { model.archive(current) })
+            case .value(let h):
+                let current = model.habits.first { $0.id == h.id } ?? h
+                HabitValueSheet(habit: current) { v in
+                    let wasDone = model.completedCount == model.dueCount
+                    model.setValue(current, v)
+                    celebrateIfDone(wasDone: wasDone)
+                }
             }
         }
         .sheet(isPresented: $showCalendar) { calendarSheet }
@@ -125,25 +119,35 @@ struct TodayView: View {
         #endif
     }
 
-    private var dueToday: [Habit] { model.habits.filter { !$0.isInactive && $0.isDue(on: model.selectedDate) } }
-    private var notToday: [Habit] { model.habits.filter { !$0.isInactive && !$0.isDue(on: model.selectedDate) } }
-    private var inactive: [Habit] { model.habits.filter(\.isInactive) }
+    /// Habits that belong to this day (scheduled, or logged anyway). Skipped ones stay here.
+    private func belongs(_ h: Habit) -> Bool {
+        h.started && (h.isDue(on: model.selectedDate) || h.status != nil)
+    }
+    private var dueToday: [Habit] { model.habits.filter(belongs) }
+    private var notToday: [Habit] { model.habits.filter { !belongs($0) } }
 
     private func habitRow(_ habit: Habit, lane: Int) -> some View {
-        HabitRow(habit: habit, lane: lane, showSchedule: true, onLongPress: { sheet = .actions(habit) }) { toggle(habit) }
-            .listRowInsets(rowInsets)
+        HabitRow(habit: habit, lane: lane, showSchedule: true, onLongPress: { sheet = .actions(habit) }) {
+            habit.isNumeric ? (sheet = .value(habit)) : toggle(habit)
+        }
+        .listRowInsets(rowInsets)
     }
 
     private var dateLabel: String {
-        model.isViewingToday ? "today" : Day.format(model.selectedDate, "MMM d")
+        model.isViewingToday ? String(localized: "today") : Day.format(model.selectedDate, "MMM d")
     }
 
     private func toggle(_ habit: Habit) {
-        let willComplete = !habit.isCompleted
+        let wasDone = model.completedCount == model.dueCount
         model.toggle(habit)
-        if willComplete, model.dueCount > 0, model.completedCount == model.dueCount {
+        celebrateIfDone(wasDone: wasDone)
+    }
+
+    /// Celebrate only the moment the day becomes complete.
+    private func celebrateIfDone(wasDone: Bool) {
+        if !wasDone, model.dueCount > 0, model.completedCount == model.dueCount {
             celebrate += 1
-            model.show(model.isViewingToday ? "All done today." : "Day complete.")
+            model.show(model.isViewingToday ? String(localized: "All done today.") : String(localized: "Day complete."))
         }
     }
 
@@ -217,7 +221,7 @@ struct TodayView: View {
             Spacer()
 
             if !model.isViewingToday {
-                Button("BACK TO TODAY") { model.jump(to: Date()) }
+                Button("TODAY") { model.jump(to: Date()) }
                     .font(.mono(9, weight: .bold))
                     .foregroundStyle(Brand.paper)
                     .padding(.horizontal, 8)
@@ -228,11 +232,13 @@ struct TodayView: View {
                 Button {
                     withAnimation(.snappy) { reordering.toggle() }
                 } label: {
-                    Text(reordering ? "DONE" : "REORDER")
-                        .font(.mono(9, weight: reordering ? .bold : .regular))
-                        .foregroundStyle(reordering ? model.palette.accentColor : Brand.ink)
-                        .padding(.horizontal, 6)
-                        .frame(height: 30)
+                    Group {
+                        if reordering { Text("DONE").font(.mono(9, weight: .bold)) }
+                        else { Image(systemName: "arrow.up.arrow.down").font(.system(size: 12, weight: .semibold)) }
+                    }
+                    .foregroundStyle(reordering ? model.palette.accentColor : Brand.ink)
+                    .padding(.horizontal, 6)
+                    .frame(height: 30)
                 }
                 .buttonStyle(DimPressStyle())
                 .accessibilityLabel(reordering ? "Done reordering" : "Reorder habits")
@@ -246,28 +252,10 @@ struct TodayView: View {
             Eyebrow(text: "Milestone")
             Text(m.title).font(.sans(15, weight: .heavy)).lineLimit(1)
             Spacer()
-            Text("ON TRACK").font(.mono(9)).foregroundStyle(model.palette.accentColor)
         }
         .foregroundStyle(Brand.ink)
         .padding(.vertical, 11)
         .rule(Brand.ink)
-    }
-
-    private var inactiveToggle: some View {
-        Button {
-            withAnimation(.snappy) { showInactive.toggle() }
-        } label: {
-            HStack {
-                Eyebrow(text: "Inactive · \(inactive.count)")
-                Image(systemName: showInactive ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 9, weight: .bold)).foregroundStyle(Brand.muted)
-                Spacer()
-                if showInactive { Text("TICK ONE TO BRING IT BACK").font(.mono(8)).foregroundStyle(Brand.muted) }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 22).padding(.bottom, 2)
     }
 
     private var emptyState: some View {
