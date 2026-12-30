@@ -5,6 +5,8 @@
 #        ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=~/…/AuthKey_XXXX.p8 ios/AppStore/upload.sh
 #
 # Requires the app record to exist in App Store Connect (bundle id com.daniellizardo.monohabits).
+# Without ASC_* env vars, ~/.appstoreconnect/config.env is used if present (API key never expires,
+# unlike Xcode's account session).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."            # ios/
@@ -21,7 +23,10 @@ VERSION=$(grep -m1 'MARKETING_VERSION = ' $PBX | sed -E 's/.*= (.+);/\1/')
 echo "→ Version $VERSION ($NEXT)"
 
 AUTH=()
-if [[ -n "${ASC_KEY_ID:-}" ]]; then
+if [[ -z "${ASC_KEY_ID:-}" && -f ~/.appstoreconnect/config.env ]]; then
+  set -a; source ~/.appstoreconnect/config.env; set +a
+fi
+if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
   AUTH=(-authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" -authenticationKeyPath "${ASC_KEY_PATH/#\~/$HOME}")
 fi
 
@@ -35,8 +40,14 @@ xcodebuild -project $PROJECT -scheme MonoHabits -configuration Release \
 sed 's#<string>export</string>#<string>upload</string>#' Config/ExportOptions.plist > "$OUT/ExportOptions.plist"
 
 echo "→ Uploading to App Store Connect…"
+LOG="$OUT/export.log"
 xcodebuild -exportArchive -archivePath "$OUT/MonoHabits.xcarchive" -exportPath "$OUT/export" \
-  -exportOptionsPlist "$OUT/ExportOptions.plist" -allowProvisioningUpdates "${AUTH[@]}" 2>&1 | tail -5
+  -exportOptionsPlist "$OUT/ExportOptions.plist" -allowProvisioningUpdates "${AUTH[@]}" > "$LOG" 2>&1 || true
+tail -5 "$LOG"
+if ! grep -q "EXPORT SUCCEEDED" "$LOG"; then
+  echo "✗ Upload FAILED (build number $NEXT is used up; the next run takes $((NEXT + 1)))." >&2
+  exit 1
+fi
 
 echo "Done. Build $VERSION ($NEXT) appears in App Store Connect → TestFlight after processing (~10–30 min)."
 echo "Commit the build-number bump: git commit -am 'Build $NEXT'"
