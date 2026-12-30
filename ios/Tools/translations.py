@@ -308,3 +308,18 @@ T.update({
  "You already punched %@. Try again later.": ("Du hast %@ schon gepuncht. Versuch es später.", "Ya le diste un toque a %@. Prueba más tarde."),
  "👊 Send punch": ("👊 Punch schicken", "👊 Enviar toque"),
 })
+T.update({
+ "%@ blocked": ("%@ blockiert", "%@ bloqueado"),
+ "Block": ("Blockieren", "Bloquear"),
+ "Block %@?": ("%@ blockieren?", "¿Bloquear a %@?"),
+ "More": ("Mehr", "Más"),
+ "Report": ("Melden", "Denunciar"),
+ "Report %@": ("%@ melden", "Denunciar a %@"),
+ "Reported and blocked. We review reports within 24 hours.": ("Gemeldet und blockiert. Wir prüfen Meldungen innerhalb von 24 Stunden.", "Denunciado y bloqueado. Revisamos las denuncias en 24 horas."),
+ "They'll also be blocked. We review reports within 24 hours.": ("Die Person wird auch blockiert. Wir prüfen Meldungen innerhalb von 24 Stunden.", "También quedará bloqueado. Revisamos las denuncias en 24 horas."),
+ "You'll stop seeing each other and they can't punch you or add you again.": ("Ihr seht euch nicht mehr, und die Person kann dich weder punchen noch erneut hinzufügen.", "Dejaréis de veros y no podrá enviarte toques ni volver a añadirte."),
+ "Offensive habit names": ("Anstößige Habit-Namen", "Nombres de hábitos ofensivos"),
+ "Harassing punches": ("Belästigende Punches", "Toques acosadores"),
+ "Spam or fake account": ("Spam oder Fake-Konto", "Spam o cuenta falsa"),
+ "Something else": ("Etwas anderes", "Otra cosa"),
+})

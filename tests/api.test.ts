@@ -282,6 +282,19 @@ test('friends see each other\'s week; punches need 50 % of your own day', async 
   token = saved;
 });
 
+test('report & block ends the friendship and stops re-friending', async () => {
+  const saved = token;
+  const weeklyToken = (globalThis as any).weeklyToken as string;
+  token = weeklyToken;
+  const invite = (await call('POST', '/api/friends/invite')).body.token;
+  token = saved;
+  const friendId = (await call('GET', '/api/friends')).body.find((f: any) => f.name === 'weekly').id;
+  assert.equal((await call('POST', `/api/friends/${friendId}/block`, { report: true, reason: 'rude habit names' })).status, 200);
+  assert.equal((await call('GET', '/api/friends')).body.length, 0);
+  assert.equal((await call('POST', '/api/friends/accept', { token: invite })).status, 403, 'blocked users cannot re-friend');
+  assert.equal((await call('POST', `/api/friends/${friendId}/punch`, { message: 'couch', date: '2026-12-21' })).status, 404);
+});
+
 test('login attempts are rate limited (shared store)', async () => {
   let last = 0;
   for (let i = 0; i < 12; i++) {

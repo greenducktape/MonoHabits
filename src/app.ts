@@ -158,6 +158,21 @@ const sendResetEmail = async (to: string, code: string) => {
   if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
 };
 
+// Abuse reports go to the operator's inbox (REPORT_EMAIL, default daniel@lizardo.co).
+const sendReportEmail = async (text: string) => {
+  if (!process.env.RESEND_API_KEY) return;
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: process.env.MAIL_FROM || 'Otro <onboarding@resend.dev>',
+      to: process.env.REPORT_EMAIL || 'daniel@lizardo.co',
+      subject: 'Otro: user report',
+      text,
+    }),
+  }).catch(() => {});
+};
+
 const VALID_MILESTONE_STATUSES = new Set(['locked', 'active', 'completed']);
 
 export const createApp = async () => {
@@ -355,6 +370,7 @@ export const createApp = async () => {
       await db.query('DELETE FROM invites WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM devices WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM punches WHERE from_id = $1 OR to_id = $1', [user.id]);
+      await db.query('DELETE FROM blocks WHERE blocker_id = $1 OR blocked_id = $1', [user.id]);
       await db.query('DELETE FROM milestone_edges WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM milestones WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM completions WHERE user_id = $1', [user.id]);
@@ -1025,6 +1041,9 @@ export const createApp = async () => {
       const inviter = r.rows[0]?.user_id;
       if (!inviter) return res.status(404).json({ error: 'Invite not found' });
       if (Number(inviter) === Number(req.user.id)) return res.status(400).json({ error: "That's your own invite link" });
+      const blocked = await db.query(
+        'SELECT 1 FROM blocks WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)', [req.user.id, inviter]);
+      if (blocked.rows.length) return res.status(403).json({ error: 'This invite is no longer available' });
       for (const [a, b] of [[req.user.id, inviter], [inviter, req.user.id]]) {
         if (!(await areFriends(a, b))) await db.query('INSERT INTO friendships (user_id, friend_id) VALUES ($1, $2)', [a, b]);
       }
@@ -1191,6 +1210,33 @@ export const createApp = async () => {
     } catch (err) {
       console.error('Punches error:', err);
       res.status(500).json({ error: 'Failed to load punches' });
+    }
+  });
+
+  // Block (and optionally report) a friend: ends the friendship both ways, stops
+  // punches and re-friending. Reports are stored and emailed to the operator.
+  app.post('/api/friends/:id/block', requireAuth, async (req: any, res) => {
+    const otherId = Number(req.params.id);
+    if (!Number.isInteger(otherId) || otherId === Number(req.user.id)) return res.status(400).json({ error: 'Invalid user' });
+    const report = req.body?.report === true;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+    try {
+      const other = (await db.query('SELECT id, name, email FROM users WHERE id = $1', [otherId])).rows[0];
+      if (!other) return res.status(404).json({ error: 'User not found' });
+      await db.query('DELETE FROM friendships WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1)', [req.user.id, otherId]);
+      await db.query('DELETE FROM punches WHERE from_id = $1 AND to_id = $2', [otherId, req.user.id]);
+      await db.query('DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2', [req.user.id, otherId]);
+      await db.query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)', [req.user.id, otherId]);
+      if (report) {
+        await db.query('INSERT INTO reports (reporter_id, reported_id, reason) VALUES ($1, $2, $3)', [req.user.id, otherId, reason || null]);
+        const me = (await db.query('SELECT email FROM users WHERE id = $1', [req.user.id])).rows[0];
+        const habits = (await db.query('SELECT title FROM habits WHERE user_id = $1 AND archived = 0', [otherId])).rows.map((h: any) => h.title);
+        await sendReportEmail(`Reporter: #${req.user.id} ${me?.email ?? ''}\nReported: #${otherId} ${other.email} (${displayName(other)})\nReason: ${reason || '(none)'}\nTheir habit names: ${habits.join(' | ')}\n\nThe reporter has blocked them. Review within 24 h.`);
+      }
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Block error:', err);
+      res.status(500).json({ error: 'Could not block' });
     }
   });
 

@@ -7,6 +7,22 @@
     "%@": {
       "shouldTranslate": false
     },
+    "%@ blocked": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ blockiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bloqueado"
+          }
+        }
+      }
+    },
     "%@ done. %lld left today.": {
       "localizations": {
         "de": {
@@ -785,6 +801,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mejor racha"
+          }
+        }
+      }
+    },
+    "Block": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blockieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear"
+          }
+        }
+      }
+    },
+    "Block %@?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ blockieren?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Bloquear a %@?"
           }
         }
       }
@@ -1989,6 +2037,22 @@
         }
       }
     },
+    "Harassing punches": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belästigende Punches"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toques acosadores"
+          }
+        }
+      }
+    },
     "Have an account? Log in": {
       "localizations": {
         "de": {
@@ -2437,6 +2501,22 @@
         }
       }
     },
+    "More": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más"
+          }
+        }
+      }
+    },
     "More than %lld%@ breaks the day": {
       "localizations": {
         "de": {
@@ -2753,6 +2833,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No"
+          }
+        }
+      }
+    },
+    "Offensive habit names": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anstößige Habit-Namen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres de hábitos ofensivos"
           }
         }
       }
@@ -3185,6 +3281,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reemplaza todos tus datos."
+          }
+        }
+      }
+    },
+    "Report": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar"
+          }
+        }
+      }
+    },
+    "Report %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ melden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciar a %@"
+          }
+        }
+      }
+    },
+    "Reported and blocked. We review reports within 24 hours.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeldet und blockiert. Wir prüfen Meldungen innerhalb von 24 Stunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denunciado y bloqueado. Revisamos las denuncias en 24 horas."
           }
         }
       }
@@ -3733,6 +3877,38 @@
         }
       }
     },
+    "Something else": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas anderes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra cosa"
+          }
+        }
+      }
+    },
+    "Spam or fake account": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spam oder Fake-Konto"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spam o cuenta falsa"
+          }
+        }
+      }
+    },
     "Stats": {
       "localizations": {
         "de": {
@@ -3905,6 +4081,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "La meta actual aparece en Hoy."
+          }
+        }
+      }
+    },
+    "They'll also be blocked. We review reports within 24 hours.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Person wird auch blockiert. Wir prüfen Meldungen innerhalb von 24 Stunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También quedará bloqueado. Revisamos las denuncias en 24 horas."
           }
         }
       }
@@ -4353,6 +4545,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Veréis el progreso del otro."
+          }
+        }
+      }
+    },
+    "You'll stop seeing each other and they can't punch you or add you again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr seht euch nicht mehr, und die Person kann dich weder punchen noch erneut hinzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejaréis de veros y no podrá enviarte toques ni volver a añadirte."
           }
         }
       }

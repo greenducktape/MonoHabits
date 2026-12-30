@@ -169,6 +169,12 @@ final class APIClient {
 
     func removeFriend(_ id: Int) async throws { try await fire("DELETE", "api/friends/\(id)") }
 
+    /// Ends the friendship, stops punches and re-friending; `reason` also files a report.
+    func blockFriend(_ id: Int, reason: String?) async throws {
+        struct Body: Encodable { let report: Bool; let reason: String? }
+        try await fire("POST", "api/friends/\(id)/block", body: Body(report: reason != nil, reason: reason))
+    }
+
     /// Sends a prewritten punch. Server refuses (403) until you've done half your own day.
     func punch(_ friendID: Int, _ punch: Punch, date: String) async throws {
         try await fire("POST", "api/friends/\(friendID)/punch", body: ["message": punch.rawValue, "date": date])

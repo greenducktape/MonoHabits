@@ -559,6 +559,16 @@ final class AppModel {
         show(list.count > 1 ? "\(latest.text) (+\(list.count - 1))" : latest.text)
     }
 
+    /// Block (and with a reason, report) a friend. They disappear from the list.
+    func blockFriend(_ f: FriendSummary, reason: String?) async {
+        let backup = friends
+        withAnimation { friends.removeAll { $0.id == f.id } }
+        do {
+            try await api.blockFriend(f.id, reason: reason)
+            show(reason == nil ? String(localized: "\(f.name) blocked") : String(localized: "Reported and blocked. We review reports within 24 hours."))
+        } catch { friends = backup; handle(error) }
+    }
+
     func removeFriend(_ f: FriendSummary) async {
         let backup = friends
         withAnimation { friends.removeAll { $0.id == f.id } }

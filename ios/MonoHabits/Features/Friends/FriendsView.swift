@@ -123,6 +123,8 @@ struct FriendDetailView: View {
     @State private var detail: FriendDetail?
     @State private var failed = false
     @State private var showPunch = false
+    @State private var confirmBlock = false
+    @State private var reporting = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -132,11 +134,35 @@ struct FriendDetailView: View {
                     Text(friend.name).font(.display(30)).tracking(-1.2)
                 }
                 Spacer()
+                Menu {
+                    Button(role: .destructive) { reporting = true } label: { Label("Report", systemImage: "exclamationmark.bubble") }
+                    Button(role: .destructive) { confirmBlock = true } label: { Label("Block", systemImage: "hand.raised") }
+                    Button(role: .destructive) {
+                        Task { await model.removeFriend(friend); dismiss() }
+                    } label: { Label("Remove friend", systemImage: "person.badge.minus") }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium)).frame(width: 36, height: 36)
+                }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("friendMenu")
                 Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 17, weight: .medium)) }
                     .accessibilityLabel("Close")
             }
             .foregroundStyle(Brand.ink)
             .padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 12)
+            .confirmationDialog("Block \(friend.name)?", isPresented: $confirmBlock, titleVisibility: .visible) {
+                Button("Block", role: .destructive) { Task { await model.blockFriend(friend, reason: nil); dismiss() } }
+            } message: {
+                Text("You'll stop seeing each other and they can't punch you or add you again.")
+            }
+            .confirmationDialog("Report \(friend.name)", isPresented: $reporting, titleVisibility: .visible) {
+                ForEach([String(localized: "Offensive habit names"), String(localized: "Harassing punches"),
+                         String(localized: "Spam or fake account"), String(localized: "Something else")], id: \.self) { r in
+                    Button(r, role: .destructive) { Task { await model.blockFriend(friend, reason: r); dismiss() } }
+                }
+            } message: {
+                Text("They'll also be blocked. We review reports within 24 hours.")
+            }
             .rule(Brand.ink)
 
             ScrollView {
