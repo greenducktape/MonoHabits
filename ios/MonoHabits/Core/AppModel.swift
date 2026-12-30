@@ -60,7 +60,7 @@ final class AppModel {
     var isViewingToday: Bool { Day.isToday(selectedDate) }
     /// Habits that count today: scheduled for the selected day and not skipped.
     var dueHabits: [Habit] { habits.due(on: selectedDate) }
-    var completedCount: Int { dueHabits.filter(\.isCompleted).count }
+    var completedCount: Int { dueHabits.filter { $0.isDone(on: selectedDate) }.count }
     var dueCount: Int { dueHabits.count }
 
     // MARK: - Lifecycle
@@ -104,6 +104,9 @@ final class AppModel {
     }
 
     func signOut() async {
+        if let token = UserDefaults.standard.string(forKey: PushDelegate.tokenKey) {
+            try? await api.unregisterDevice(token: token)
+        }
         await api.logout()
         Cache.clearAll()
         Reminders.cancelAll()
@@ -144,7 +147,9 @@ final class AppModel {
         statsStale = true
         async let h: Void = loadHabits()
         async let m: Void = loadMilestones()
-        _ = await (h, m)
+        async let p: Void = checkPunches()
+        _ = await (h, m, p)
+        await Push.register()
     }
 
     private var lastTodayKey = Day.todayKey
@@ -186,15 +191,15 @@ final class AppModel {
         Task { await loadHabits() }
     }
 
-    func toggle(_ habit: Habit) {
+    func toggle(_ habit: Habit, variant: String? = nil) {
         let date = selectedKey
-        let next = habit.toggled()
+        let next = habit.toggled(variant: variant)
         replace(next)
         Task {
             // Server must match what's on screen before a flip is sent.
             if !PendingChanges.isEmpty { await syncPending() }
             do {
-                let status = try await api.toggle(id: habit.id, date: date)
+                let status = try await api.toggle(id: habit.id, date: date, variant: variant)
                 PendingChanges.clear(habitID: habit.id, date: date)
                 if date == selectedKey { mutate(habit.id, status: status, value: next.value) }
             } catch {
@@ -210,6 +215,7 @@ final class AppModel {
         var next = habit
         next.value = v == 0 ? nil : v
         next.status = habit.status(forValue: v)
+        if habit.isWeekly { next.weekAmount = max(0, habit.weekAmount - (habit.status == nil ? 0 : habit.value ?? 1) + v) }
         replace(next)
         Task {
             do {
@@ -314,8 +320,11 @@ final class AppModel {
         guard !f.title.isEmpty else { return nil }
         do {
             let id = try await api.createHabit(f)
-            habits.insert(Habit(id: id, title: f.title, frequency: f.frequency,
-                                kind: HabitKind(rawValue: f.kind) ?? .build, goal: f.goal, unit: f.unit), at: 0)
+            var h = Habit(id: id, title: f.title, frequency: f.frequency,
+                          kind: HabitKind(rawValue: f.kind) ?? .build, goal: f.goal, unit: f.unit)
+            h.period = HabitPeriod(rawValue: f.period) ?? .day
+            h.options = f.options
+            habits.insert(h, at: 0)
             persistSnapshot()
             return id
         } catch {
@@ -502,6 +511,8 @@ final class AppModel {
         do {
             friends = try await api.friends(on: Day.todayKey)
             friendsLoaded = true
+            // Having friends is when punches matter: ask once for notifications.
+            if !friends.isEmpty { await Push.register(ask: true) }
         } catch {
             friendsLoaded = true
             handle(error, silent: !friends.isEmpty)
@@ -517,6 +528,35 @@ final class AppModel {
         } catch {
             handle(error)
         }
+    }
+
+    /// Today's own progress (even while looking at a past day), for unlocking punches.
+    var todayProgress: (done: Int, total: Int) {
+        if isViewingToday { return (completedCount, dueCount) }
+        guard let snap = SnapshotStore.today() else { return (0, 0) }
+        return (snap.completedCount, snap.dueCount)
+    }
+
+    /// Returns true when sent.
+    func sendPunch(to friend: FriendSummary, _ punch: Punch) async -> Bool {
+        do {
+            try await api.punch(friend.id, punch, date: Day.todayKey)
+            show(String(localized: "Punch sent to \(friend.name) 👊"))
+            return true
+        } catch let e as APIError where e.status == 403 {
+            show(String(localized: "Do half of your own habits first."))
+        } catch let e as APIError where e.status == 429 {
+            show(String(localized: "You already punched \(friend.name). Try again later."))
+        } catch {
+            handle(error)
+        }
+        return false
+    }
+
+    /// Punches friends sent you (shown as a toast; push may be off or missed).
+    func checkPunches() async {
+        guard let list = try? await api.newPunches(), let latest = list.first else { return }
+        show(list.count > 1 ? "\(latest.text) (+\(list.count - 1))" : latest.text)
     }
 
     func removeFriend(_ f: FriendSummary) async {

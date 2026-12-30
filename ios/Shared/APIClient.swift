@@ -51,6 +51,7 @@ final class APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(Day.appLocale.identifier, forHTTPHeaderField: "Accept-Language")
         if let token = SecureStore.get(.token) {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -168,6 +169,28 @@ final class APIClient {
 
     func removeFriend(_ id: Int) async throws { try await fire("DELETE", "api/friends/\(id)") }
 
+    /// Sends a prewritten punch. Server refuses (403) until you've done half your own day.
+    func punch(_ friendID: Int, _ punch: Punch, date: String) async throws {
+        try await fire("POST", "api/friends/\(friendID)/punch", body: ["message": punch.rawValue, "date": date])
+    }
+
+    /// Punches you haven't seen yet (marked seen by the server).
+    func newPunches() async throws -> [ReceivedPunch] { try await call("GET", "api/punches") }
+
+    func unregisterDevice(token: String) async throws {
+        try await fire("DELETE", "api/devices", body: ["token": token])
+    }
+
+    /// Registers this device for push notifications.
+    func registerDevice(token: String) async throws {
+        #if DEBUG
+        let env = "development"
+        #else
+        let env = "production"
+        #endif
+        try await fire("POST", "api/devices", body: ["token": token, "env": env, "lang": Day.appLocale.language.languageCode?.identifier ?? "en"])
+    }
+
     var hasSession: Bool { SecureStore.get(.token) != nil }
 
     private func store(_ res: AuthResponse, email: String, password: String) {
@@ -221,13 +244,17 @@ final class APIClient {
         var kind: String = HabitKind.build.rawValue
         var goal: Int?
         var unit: String?
+        var period: String = HabitPeriod.day.rawValue
+        var options: [String] = []
 
-        enum CodingKeys: String, CodingKey { case title, frequency, kind, goal, unit }
+        enum CodingKeys: String, CodingKey { case title, frequency, kind, goal, unit, period, options }
         func encode(to encoder: Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(title, forKey: .title)
             try c.encode(frequency, forKey: .frequency)
             try c.encode(kind, forKey: .kind)
+            try c.encode(period, forKey: .period)
+            try c.encode(options, forKey: .options)
             // Explicit nulls so the server resets goal/unit when they're cleared.
             if let goal { try c.encode(goal, forKey: .goal) } else { try c.encodeNil(forKey: .goal) }
             if let unit { try c.encode(unit, forKey: .unit) } else { try c.encodeNil(forKey: .unit) }
@@ -251,12 +278,14 @@ final class APIClient {
         let date: String
         let status: String?
         let value: Int?
-        enum CodingKeys: String, CodingKey { case date, status, value }
+        let variant: String?
+        enum CodingKeys: String, CodingKey { case date, status, value, variant }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             date = String(((try? c.decode(String.self, forKey: .date)) ?? "").prefix(10))
             status = try? c.decodeIfPresent(String.self, forKey: .status)
             value = c.flexIntIfPresent(.value)
+            variant = (try? c.decodeIfPresent(String.self, forKey: .variant)) ?? nil
         }
     }
 
@@ -293,8 +322,10 @@ final class APIClient {
         try await fire("POST", "api/habits/\(id)/restore")
     }
 
-    func toggle(id: Int, date: String) async throws -> HabitStatus? {
-        let res: StatusResponse = try await call("POST", "api/habits/\(id)/toggle", body: ["date": date])
+    func toggle(id: Int, date: String, variant: String? = nil) async throws -> HabitStatus? {
+        var body = ["date": date]
+        if let variant { body["variant"] = variant }
+        let res: StatusResponse = try await call("POST", "api/habits/\(id)/toggle", body: body)
         return res.status
     }
 

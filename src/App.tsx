@@ -56,13 +56,21 @@ const isDueOn = (habit: Habit, date: Date) => {
   return days.includes(iso);
 };
 // Same counting rules as the server and iOS app.
-const isNumeric = (h: Habit) => !!h.unit || (h.kind === 'avoid' ? (h.goal ?? 0) > 0 : (h.goal ?? 1) > 1);
-const isDone = (h: Habit) => h.kind === 'avoid' ? h.status !== 'slipped' && h.status !== 'skipped' : h.status === 'completed';
+// Weekly habits count on Sundays (judged by the week); other days only when ticked.
+const isWeekly = (h: Habit) => h.period === 'week';
+const isSunday = (date: Date) => date.getDay() === 0;
+const isNumeric = (h: Habit) => !!h.unit || (!isWeekly(h) && (h.kind === 'avoid' ? (h.goal ?? 0) > 0 : (h.goal ?? 1) > 1));
+const isDone = (h: Habit) => isWeekly(h) && h.outcome && h.outcome !== 'off'
+  ? h.outcome === 'done'
+  : h.kind === 'avoid' ? h.status !== 'slipped' && h.status !== 'skipped' : h.status === 'completed';
 const belongsTo = (h: Habit, date: Date) => h.started !== false && (isDueOn(h, date) || !!h.status);
 const countsOn = (h: Habit, date: Date) =>
   h.started !== false && h.status !== 'skipped' &&
-  (isDueOn(h, date) || (h.kind === 'avoid' ? h.status === 'slipped' : !!h.status));
+  (isWeekly(h)
+    ? isSunday(date) || (h.kind !== 'avoid' && h.status === 'completed')
+    : isDueOn(h, date) || (h.kind === 'avoid' ? h.status === 'slipped' : !!h.status));
 const statusForValue = (h: Habit, v: number): Habit['status'] => {
+  if (isWeekly(h)) return v > 0 ? (h.kind === 'avoid' ? 'slipped' : 'completed') : null;
   if (h.kind === 'avoid') return v > (h.goal ?? 0) ? 'slipped' : v === 0 ? null : 'completed';
   return v <= 0 ? null : v >= (h.goal ?? 1) ? 'completed' : 'partial';
 };
@@ -723,6 +731,11 @@ const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete
         )}>
           {habit.kind === 'avoid' && <span className="not-italic mr-1" aria-label="avoid">⃠</span>}
           {habit.title}
+          {isWeekly(habit) && (
+            <span className="block not-italic font-display text-[10px] uppercase tracking-widest opacity-70 mt-0.5">
+              {habit.kind === 'avoid' ? `${habit.week_amount ?? 0} / max ${habit.goal ?? 0}` : `${habit.week_amount ?? 0} / ${habit.goal ?? 1}`} this week{habit.week_done ? ' ✓' : ''}
+            </span>
+          )}
           {isNumeric(habit) && (
             <span className="block not-italic font-display text-[10px] uppercase tracking-widest opacity-70 mt-0.5">
               {habit.kind === 'avoid' ? `${habit.value ?? 0} / max ${habit.goal ?? 0}` : `${habit.value ?? 0} / ${habit.goal ?? 1}`}{habit.unit ? ` ${habit.unit}` : ''}
@@ -752,7 +765,8 @@ const HabitItem: FC<HabitItemProps> = ({ habit, isDue = true, onToggle, onDelete
   );
 };
 
-const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit, dateLabel }: { isOpen: boolean; onClose: () => void; onSave: (title: string, frequency: string, extra: { kind: 'build' | 'avoid'; goal: number | null; unit: string | null }) => void; onDelete?: (id: number) => void; onSkip?: (id: number) => void; initialHabit?: Habit | null; dateLabel?: string }) => {
+type HabitExtra = { kind: 'build' | 'avoid'; goal: number | null; unit: string | null; period?: 'day' | 'week' };
+const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit, dateLabel }: { isOpen: boolean; onClose: () => void; onSave: (title: string, frequency: string, extra: HabitExtra) => void; onDelete?: (id: number) => void; onSkip?: (id: number) => void; initialHabit?: Habit | null; dateLabel?: string }) => {
   const [title, setTitle] = useState(initialHabit?.title || '');
   // Empty = every day; otherwise ISO weekdays (1 = Mon).
   const [days, setDays] = useState<number[]>(scheduledDays(initialHabit?.frequency) ?? []);
@@ -767,8 +781,10 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
   const [counted, setCounted] = useState(initialHabit ? isNumeric(initialHabit) : false);
   const [goal, setGoal] = useState<number>(initialHabit?.goal ?? 1);
   const [unit, setUnit] = useState(initialHabit?.unit ?? '');
+  const [period, setPeriod] = useState<'day' | 'week'>(initialHabit?.period === 'week' ? 'week' : 'day');
 
   useEffect(() => {
+    setPeriod(initialHabit?.period === 'week' ? 'week' : 'day');
     setTitle(initialHabit?.title || '');
     setDays(scheduledDays(initialHabit?.frequency) ?? []);
     setKind(initialHabit?.kind === 'avoid' ? 'avoid' : 'build');
@@ -809,6 +825,22 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
             </button>
           ))}
         </div>
+
+        <div className="mb-6 grid grid-cols-2 border-2 border-black">
+          {(['day', 'week'] as const).map(p => (
+            <button key={p} type="button" onClick={() => { setPeriod(p); if (p === 'week' && kind === 'build' && goal < 2) setGoal(3); }}
+              className={cn("h-10 font-display text-xs uppercase tracking-widest", period === p ? "bg-black text-white" : "bg-white text-black")}>
+              {p === 'day' ? 'Per day' : 'Per week'}
+            </button>
+          ))}
+        </div>
+        {period === 'week' && (
+          <div className="mb-6 flex items-center gap-3">
+            <input type="number" min={kind === 'avoid' ? 0 : 1} value={goal} onChange={e => setGoal(Number(e.target.value))}
+              aria-label={kind === 'avoid' ? 'Max per week' : 'Goal per week'} className="w-24 border-2 border-black p-2 font-display" />
+            <span className="font-display text-xs uppercase tracking-widest">{kind === 'avoid' ? 'max per week' : 'times per week'}</span>
+          </div>
+        )}
 
         <div className="mb-6">
           <label className="flex items-center gap-2 font-display text-xs uppercase tracking-widest">
@@ -857,8 +889,9 @@ const AddHabitModal = ({ isOpen, onClose, onSave, onDelete, onSkip, initialHabit
               if (title.trim()) {
                 onSave(title, frequency, {
                   kind,
-                  goal: counted ? Math.max(kind === 'avoid' ? 0 : 1, goal) : null,
+                  goal: counted || period === 'week' ? Math.max(kind === 'avoid' ? 0 : 1, goal) : null,
                   unit: counted ? (unit.trim() ? unit.trim().slice(0, 20) : 'times') : null,
+                  period,
                 });
                 setTitle('');
                 onClose();
@@ -1992,7 +2025,10 @@ export default function App() {
       });
       if (!res.ok) throw new Error('Toggle failed');
       const data = await res.json();
-      if (isViewingToday) {
+      if (habit && isWeekly(habit)) {
+        // Week totals and Sunday's verdict live on the server.
+        if (isViewingToday) fetchHabits(); else fetchPastHabits(selectedDate);
+      } else if (isViewingToday) {
         setHabits(prev => prev.map(h => h.id === id ? { ...h, completed: data.completed, status: data.status } : h));
       } else {
         setPastHabits(prev => prev?.map(h => h.id === id ? { ...h, completed: data.completed, status: data.status } : h) ?? null);
@@ -2043,7 +2079,7 @@ export default function App() {
     }
   };
 
-  const handleSaveHabit = async (title: string, frequency: string, extra: { kind: 'build' | 'avoid'; goal: number | null; unit: string | null } = { kind: 'build', goal: null, unit: null }) => {
+  const handleSaveHabit = async (title: string, frequency: string, extra: HabitExtra = { kind: 'build', goal: null, unit: null }) => {
     const tempId = Date.now();
     const newHabit: Habit = {
       id: tempId,
@@ -2052,6 +2088,7 @@ export default function App() {
       kind: extra.kind,
       goal: extra.goal ?? (extra.kind === 'avoid' ? 0 : 1),
       unit: extra.unit,
+      period: extra.period,
       completed: false,
       archived: false
     };

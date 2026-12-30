@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MonoHabitsApp: App {
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var pushDelegate
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 

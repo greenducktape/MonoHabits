@@ -52,7 +52,7 @@ struct DaySnapshot: Codable {
     /// Skipped and unscheduled habits don't count against you.
     var dueHabits: [Habit] { habits.due(on: dayDate) }
     var dueCount: Int { dueHabits.count }
-    var completedCount: Int { dueHabits.filter(\.isCompleted).count }
+    var completedCount: Int { dueHabits.filter { $0.isDone(on: dayDate) }.count }
 }
 
 enum SnapshotStore {

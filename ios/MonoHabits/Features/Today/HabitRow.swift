@@ -40,6 +40,11 @@ struct HabitRow: View {
                         .foregroundStyle(habit.isSlipped ? Brand.red : habit.isCompleted && habit.kind == .build ? Palette.current.accentColor : Brand.muted)
                         .contentTransition(.numericText())
                 }
+                if habit.isWeekly {
+                    Text(weekLabel).font(.mono(8))
+                        .foregroundStyle(habit.kind == .avoid && !habit.weekDone ? Brand.red : habit.weekDone && habit.kind == .build ? Palette.current.accentColor : Brand.muted)
+                        .contentTransition(.numericText())
+                }
                 if showSchedule, let label = Schedule.label(habit.frequency) {
                     Text(label.uppercased()).font(.mono(8)).foregroundStyle(Brand.muted)
                 }
@@ -83,7 +88,17 @@ struct HabitRow: View {
             return habit.kind == .avoid ? (v > 0 ? "\(v)\(unit)" : "") : "\(v)/\(habit.goal)\(unit)"
         }
         if habit.kind == .avoid { return habit.isSlipped ? "✕" : "" }
+        if habit.isCompleted, let v = habit.variant { return v.uppercased() }
         return habit.isCompleted ? String(localized: "DONE") : ""
+    }
+
+    /// "2/3 THIS WEEK ✓" · "1/MAX 1 THIS WEEK"
+    private var weekLabel: String {
+        let unit = habit.unit.map { " \($0.uppercased())" } ?? ""
+        let check = habit.weekDone && habit.kind == .build ? " ✓" : ""
+        return habit.kind == .avoid
+            ? String(localized: "\(habit.weekAmount)/MAX \(habit.goal)\(unit) THIS WEEK")
+            : String(localized: "\(habit.weekAmount)/\(habit.goal)\(unit) THIS WEEK") + check
     }
 
     private var accessibilityStatus: String {
@@ -96,6 +111,7 @@ struct HabitRow: View {
     /// 0…1 fill of the lane bar.
     private var fill: Double {
         if habit.kind == .avoid { return habit.isSlipped ? 1 : 0 }
+        if habit.isWeekly { return min(1, Double(habit.weekAmount) / Double(max(habit.goal, 1))) }
         if habit.isNumeric && !habit.isCompleted { return min(1, Double(habit.value ?? 0) / Double(max(habit.goal, 1))) }
         return habit.isCompleted ? 1 : 0
     }
@@ -110,7 +126,7 @@ struct HabitRow: View {
             Rectangle()
                 .fill(habit.isSlipped ? Brand.red : Palette.current.accentColor)
                 .frame(height: 5)
-                .opacity(habit.isNumeric && !habit.isCompleted && habit.kind == .build ? 0.55 : 1)
+                .opacity((habit.isWeekly ? !habit.weekDone : habit.isNumeric && !habit.isCompleted) && habit.kind == .build ? 0.55 : 1)
                 .scaleEffect(x: fill, y: 1, anchor: .leading)
                 .animation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.22), value: fill)
         }

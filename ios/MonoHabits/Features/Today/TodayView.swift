@@ -24,6 +24,8 @@ struct TodayView: View {
     @State private var showCalendar = false
     @State private var celebrate = 0
     @State private var reordering = false
+    /// Habit whose variant ("Running", "Gym"…) is being picked before ticking.
+    @State private var pickingVariant: Habit?
 
     private let rowInsets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
 
@@ -84,7 +86,7 @@ struct TodayView: View {
                 let current = model.habits.first { $0.id == h.id } ?? h
                 HabitActionsSheet(habit: current, dateLabel: dateLabel,
                                   onStats: { sheet = .stats(current) },
-                                  onToggle: { current.isNumeric ? (sheet = .value(current)) : toggle(current) },
+                                  onToggle: { tap(current) },
                                   onSkip: { model.skip(current) },
                                   onEdit: { sheet = .edit(current) },
                                   onArchive: { model.archive(current) })
@@ -98,10 +100,21 @@ struct TodayView: View {
             }
         }
         .sheet(isPresented: $showCalendar) { calendarSheet }
+        .confirmationDialog(pickingVariant?.title ?? "", isPresented: Binding(
+            get: { pickingVariant != nil }, set: { if !$0 { pickingVariant = nil } }
+        ), titleVisibility: .visible) {
+            if let h = pickingVariant {
+                ForEach(h.options, id: \.self) { option in
+                    Button(option) { toggle(h, variant: option) }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+        }
         .task(id: "\(model.openHabitID ?? 0)-\(model.habits.count)") {
             guard let id = model.openHabitID, let h = model.habits.first(where: { $0.id == id }) else { return }
             model.openHabitID = nil
-            sheet = h.isNumeric ? .value(h) : .actions(h)
+            if !h.isNumeric && h.kind == .build && !h.options.isEmpty && !h.isCompleted { pickingVariant = h }
+            else { sheet = h.isNumeric ? .value(h) : .actions(h) }
         }
         #if DEBUG
         .task {
@@ -133,18 +146,25 @@ struct TodayView: View {
 
     private func habitRow(_ habit: Habit, lane: Int) -> some View {
         HabitRow(habit: habit, lane: lane, showSchedule: true, onLongPress: { sheet = .actions(habit) }) {
-            habit.isNumeric ? (sheet = .value(habit)) : toggle(habit)
+            tap(habit)
         }
         .listRowInsets(rowInsets)
+    }
+
+    /// Numeric → amount sheet; with variants and not done yet → pick one; else tick.
+    private func tap(_ habit: Habit) {
+        if habit.isNumeric { sheet = .value(habit) }
+        else if habit.kind == .build && !habit.options.isEmpty && !habit.isCompleted { pickingVariant = habit }
+        else { toggle(habit) }
     }
 
     private var dateLabel: String {
         model.isViewingToday ? String(localized: "today") : Day.format(model.selectedDate, "MMM d")
     }
 
-    private func toggle(_ habit: Habit) {
+    private func toggle(_ habit: Habit, variant: String? = nil) {
         let wasDone = model.completedCount == model.dueCount
-        model.toggle(habit)
+        model.toggle(habit, variant: variant)
         celebrateIfDone(wasDone: wasDone)
     }
 

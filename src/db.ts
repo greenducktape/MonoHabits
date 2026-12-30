@@ -94,6 +94,21 @@ class SQLiteAdapter {
         count INTEGER NOT NULL,
         reset_at BIGINT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS devices (
+        token TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        env TEXT DEFAULT 'production',
+        lang TEXT,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS punches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_id INTEGER NOT NULL,
+        to_id INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        seen INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
     `);
 
     // Migrations — run each in its own try/catch since SQLite throws on duplicate columns
@@ -113,6 +128,9 @@ class SQLiteAdapter {
       `ALTER TABLE habits ADD COLUMN unit TEXT`,
       `ALTER TABLE habits ADD COLUMN revived_at TEXT`,
       `ALTER TABLE completions ADD COLUMN value INTEGER`,
+      `ALTER TABLE habits ADD COLUMN period TEXT DEFAULT 'day'`,
+      `ALTER TABLE habits ADD COLUMN options TEXT`,
+      `ALTER TABLE completions ADD COLUMN variant TEXT`,
     ];
     for (const sql of migrations) { try { this.db.exec(sql); } catch (e) {} }
     try {
@@ -257,6 +275,21 @@ class PostgresAdapter {
           count INTEGER NOT NULL,
           reset_at BIGINT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS devices (
+          token TEXT PRIMARY KEY,
+          user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          env TEXT DEFAULT 'production',
+          lang TEXT,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS punches (
+          id SERIAL PRIMARY KEY,
+          from_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          to_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+          message TEXT NOT NULL,
+          seen INTEGER DEFAULT 0,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
       `);
 
       // All migrations in a single round trip using a DO block
@@ -277,6 +310,9 @@ class PostgresAdapter {
           BEGIN ALTER TABLE habits ADD COLUMN unit TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE habits ADD COLUMN revived_at TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
           BEGIN ALTER TABLE completions ADD COLUMN value INTEGER; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE habits ADD COLUMN period TEXT DEFAULT 'day'; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE habits ADD COLUMN options TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
+          BEGIN ALTER TABLE completions ADD COLUMN variant TEXT; EXCEPTION WHEN duplicate_column THEN NULL; END;
         END $$;
         UPDATE habits SET archived_at = (SELECT MAX(date) FROM completions WHERE habit_id = habits.id) WHERE archived = 1 AND archived_at IS NULL;
         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);

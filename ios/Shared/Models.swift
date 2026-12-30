@@ -40,6 +40,11 @@ enum HabitKind: String, Codable, Hashable {
     case build, avoid
 }
 
+/// Day = goal per day. Week = goal (build) or max (avoid) per ISO week, e.g. "3× sport", "fast food max 1×".
+enum HabitPeriod: String, Codable, Hashable {
+    case day, week
+}
+
 struct Habit: Codable, Identifiable, Hashable {
     let id: Int
     var title: String
@@ -57,6 +62,17 @@ struct Habit: Codable, Identifiable, Hashable {
     var started = true
     /// Server-side position (nil on backends without sort_order).
     var sortOrder: Int?
+    var period: HabitPeriod = .day
+    /// Variants to pick from when ticking ("Running", "Gym", "Other").
+    var options: [String] = []
+    /// Variant logged on the shown day.
+    var variant: String?
+    /// Weekly habits: amount so far this ISO week (ticks count 1).
+    var weekAmount = 0
+
+    var isWeekly: Bool { period == .week }
+    /// Weekly goal met so far (avoid: still at or under the max).
+    var weekDone: Bool { kind == .avoid ? weekAmount <= goal : weekAmount >= goal }
 
     var isSkipped: Bool { status == .skipped }
     /// Done for the day under the shared rules (see backend habitLogic.ts):
@@ -69,7 +85,14 @@ struct Habit: Codable, Identifiable, Hashable {
     }
     var isSlipped: Bool { status == .slipped }
     /// Tracked as an amount (stepper) rather than a single tap.
-    var isNumeric: Bool { unit != nil || (kind == .build ? goal > 1 : goal > 0) }
+    /// Weekly habits are ticks unless they have a unit (the goal is per week, not per tap).
+    var isNumeric: Bool { unit != nil || (!isWeekly && (kind == .build ? goal > 1 : goal > 0)) }
+
+    /// Done for `date` under the shared rules: weekly habits are judged by the week on Sundays.
+    func isDone(on date: Date) -> Bool {
+        if isWeekly && Day.weekdayIndex(date) == 6 && !isSkipped { return weekDone }
+        return isCompleted
+    }
 
     init(id: Int, title: String, frequency: String = "daily", status: HabitStatus? = nil,
          kind: HabitKind = .build, goal: Int? = nil, unit: String? = nil, value: Int? = nil) {
@@ -85,6 +108,7 @@ struct Habit: Codable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, frequency, status, kind, goal, unit, value, started, sortOrder = "sort_order"
+        case period, options, variant, weekAmount = "week_amount"
     }
 
     init(from decoder: Decoder) throws {
@@ -100,6 +124,10 @@ struct Habit: Codable, Identifiable, Hashable {
         if unit?.isEmpty == true { unit = nil }
         value = c.flexIntIfPresent(.value)
         started = (try? c.decode(Bool.self, forKey: .started)) ?? true
+        period = (try? c.decodeIfPresent(String.self, forKey: .period)).flatMap { $0.flatMap(HabitPeriod.init(rawValue:)) } ?? .day
+        options = (try? c.decodeIfPresent([String].self, forKey: .options)) ?? []
+        variant = (try? c.decodeIfPresent(String.self, forKey: .variant)) ?? nil
+        weekAmount = c.flexIntIfPresent(.weekAmount) ?? 0
     }
 
     func encode(to encoder: Encoder) throws {
@@ -114,27 +142,37 @@ struct Habit: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(value, forKey: .value)
         try c.encode(started, forKey: .started)
         try c.encodeIfPresent(sortOrder, forKey: .sortOrder)
+        try c.encode(period.rawValue, forKey: .period)
+        try c.encode(options, forKey: .options)
+        try c.encodeIfPresent(variant, forKey: .variant)
+        try c.encode(weekAmount, forKey: .weekAmount)
     }
 
     /// What a tap does (mirrors backend /toggle): build → done ⇄ not done
     /// (numeric jumps to the goal); avoid → slipped ⇄ clean.
-    func toggled() -> Habit {
+    func toggled(variant: String? = nil) -> Habit {
         var h = self
         switch kind {
         case .build:
             let done = status == .completed
+            // Picking a different variant on a done day switches it (mirrors the server).
+            if done, let variant, variant != self.variant { h.variant = variant; return h }
             h.status = done ? nil : .completed
-            h.value = done ? nil : (isNumeric ? goal : nil)
+            h.value = done ? nil : (isNumeric && !isWeekly ? goal : nil)
+            h.variant = done ? nil : variant
+            if isWeekly { h.weekAmount = max(0, weekAmount + (done ? -(value ?? 1) : 1)) }
         case .avoid:
             let slipped = status == .slipped
             h.status = slipped ? nil : .slipped
-            h.value = slipped ? nil : goal + 1
+            h.value = slipped ? nil : (isWeekly ? nil : goal + 1)
+            if isWeekly { h.weekAmount = max(0, weekAmount + (slipped ? -(value ?? 1) : 1)) }
         }
         return h
     }
 
     /// Status implied by a logged amount (mirrors backend statusForValue).
     func status(forValue v: Int) -> HabitStatus? {
+        if isWeekly { return v > 0 ? (kind == .avoid ? .slipped : .completed) : nil }
         switch kind {
         case .avoid: return v > goal ? .slipped : (v == 0 ? nil : .completed)
         case .build: return v <= 0 ? nil : (v >= goal ? .completed : .partial)
@@ -215,6 +253,8 @@ extension Habit {
     /// Same rule as the backend, so Today and the heatmap agree.
     func counts(on date: Date) -> Bool {
         guard started, !isSkipped else { return false }
+        // Weekly: judged on Sundays; other days only a tick counts (a bonus, never a miss).
+        if isWeekly { return Day.weekdayIndex(date) == 6 || (kind == .build && status == .completed) }
         if isDue(on: date) { return true }
         return kind == .build ? status != nil : status == .slipped
     }
@@ -391,6 +431,52 @@ struct FriendDetail: Decodable {
     let name: String
     let stats: Stats
     let habits: [Habit]
+    let week: FriendWeek?
+}
+
+/// A friend's last 7 days, one row per habit.
+struct FriendWeek: Decodable, Hashable {
+    enum Outcome: String, Decodable { case done, missed, skipped, off }
+    struct Row: Decodable, Hashable, Identifiable {
+        let id: Int
+        let title: String
+        let kind: HabitKind
+        let period: HabitPeriod
+        let days: [Outcome]
+        enum CodingKeys: String, CodingKey { case id, title, kind, period, days }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.flexInt(.id)
+            title = (try? c.decode(String.self, forKey: .title)) ?? ""
+            kind = (try? c.decode(String.self, forKey: .kind)).flatMap(HabitKind.init(rawValue:)) ?? .build
+            period = (try? c.decode(String.self, forKey: .period)).flatMap(HabitPeriod.init(rawValue:)) ?? .day
+            days = ((try? c.decode([String].self, forKey: .days)) ?? []).map { Outcome(rawValue: $0) ?? .off }
+        }
+    }
+    let days: [String]
+    let habits: [Row]
+}
+
+/// Prewritten cheeky pushes for friends. Keys match the server (src/push.ts).
+enum Punch: String, CaseIterable, Identifiable {
+    case couch, watching, excuses, tick, legend
+    var id: String { rawValue }
+    /// What the friend will read (with your name in front).
+    var preview: String {
+        switch self {
+        case .couch: String(localized: "Get off the couch. Your habits are waiting.")
+        case .watching: String(localized: "I'm watching. Today's list isn't going to tick itself.")
+        case .excuses: String(localized: "Excuses don't count as reps.")
+        case .tick: String(localized: "I already ticked half my day. Your move.")
+        case .legend: String(localized: "Legends don't skip days. Prove it.")
+        }
+    }
+}
+
+struct ReceivedPunch: Decodable, Identifiable {
+    let id: Int
+    let from: String
+    let text: String
 }
 
 struct InviteLink: Decodable { let token: String; let url: String }

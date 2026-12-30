@@ -34,6 +34,45 @@ enum HabitHistory {
     }
 }
 
+/// Variant counts and weekly-goal record, from one habit's raw history.
+struct HabitBreakdown {
+    /// (variant, times), most first.
+    let variants: [(String, Int)]
+    /// Weekly habits: weeks that met the goal / weeks judged so far.
+    let goodWeeks: Int
+    let judgedWeeks: Int
+
+    init(entries: [APIClient.HistoryEntry], habit: Habit, today: Date = Date()) {
+        let want = habit.kind == .avoid ? "slipped" : "completed"
+        var counts: [String: Int] = [:]
+        for e in entries where e.status == want { if let v = e.variant { counts[v, default: 0] += 1 } }
+        variants = counts.sorted { $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key) }
+
+        guard habit.isWeekly, let first = entries.map(\.date).min().flatMap(Day.date) else {
+            goodWeeks = 0; judgedWeeks = 0; return
+        }
+        var amount: [String: Int] = [:] // week start → amount
+        for e in entries where e.status == want {
+            guard let d = Day.date(e.date) else { continue }
+            amount[Day.key(Day.week(containing: d)[0]), default: 0] += e.value ?? 1
+        }
+        let thisWeek = Day.week(containing: today)[0]
+        var good = 0, judged = 0
+        var w = Day.week(containing: first)[0]
+        while w <= thisWeek {
+            let a = amount[Day.key(w)] ?? 0
+            let done = habit.kind == .avoid ? a <= habit.goal : a >= habit.goal
+            // The running week only counts once it's already won (build) — or never for avoid.
+            if w < thisWeek || (done && habit.kind == .build) {
+                judged += 1
+                if done { good += 1 }
+            }
+            w = Day.add(7, to: w)
+        }
+        goodWeeks = good; judgedWeeks = judged
+    }
+}
+
 struct HabitStats {
     let days: [String: HabitStatus]
     let kind: HabitKind
@@ -110,6 +149,7 @@ struct HabitDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
     @State private var stats: HabitStats?
+    @State private var breakdown: HabitBreakdown?
     @State private var error: String?
 
     private let weeks = 20
@@ -141,6 +181,8 @@ struct HabitDetailSheet: View {
                             StatTile(label: habit.kind == .avoid ? "Clean days" : "Rate", value: "\(stats.rate)%", unit: "")
                         }
 
+                        if let b = breakdown { breakdownView(b) }
+
                         VStack(alignment: .leading, spacing: 10) {
                             Eyebrow(text: "Last \(weeks) weeks")
                             grid(stats)
@@ -166,9 +208,45 @@ struct HabitDetailSheet: View {
         .presentationBackground(Brand.paper)
         .task {
             do {
+                if habit.isWeekly || !habit.options.isEmpty,
+                   let entries = try? await APIClient.shared.habitHistory(id: habit.id) {
+                    breakdown = HabitBreakdown(entries: entries, habit: habit)
+                }
                 stats = HabitStats(days: try await HabitHistory.days(for: habit), kind: habit.kind)
             } catch let e {
                 error = e.localizedDescription
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func breakdownView(_ b: HabitBreakdown) -> some View {
+        if habit.isWeekly {
+            VStack(alignment: .leading, spacing: 6) {
+                Eyebrow(text: habit.kind == .avoid ? "Weeks under max \(habit.goal)" : "Weeks with \(habit.goal)×")
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(b.goodWeeks)").font(.display(44)).tracking(-2)
+                    Text("/ \(b.judgedWeeks)").font(.mono(12)).foregroundStyle(Brand.muted)
+                }
+                .foregroundStyle(Brand.ink)
+            }
+        }
+        if !b.variants.isEmpty {
+            let top = max(b.variants.first?.1 ?? 1, 1)
+            VStack(alignment: .leading, spacing: 10) {
+                Eyebrow(text: "Variants")
+                ForEach(b.variants, id: \.0) { name, n in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(verbatim: name).font(.sans(16)).foregroundStyle(Brand.ink)
+                            Spacer()
+                            Text("\(n)×").font(.mono(12, weight: .bold)).foregroundStyle(Brand.ink)
+                        }
+                        Rectangle().fill(model.palette.accentColor)
+                            .frame(height: 4)
+                            .scaleEffect(x: Double(n) / Double(top), y: 1, anchor: .leading)
+                    }
+                }
             }
         }
     }

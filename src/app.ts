@@ -8,8 +8,10 @@ import { randomBytes } from 'crypto';
 import { getDb } from './db.js';
 import {
   summarizeDays, lifetimes, outcome, inactiveHabitIds, statusForValue, goalOf, kindOf,
+  periodOf, weekStart, weekAmount, weekDone,
   type HabitRow, type RecordRow,
 } from './habitLogic.js';
+import { PUNCH_KEYS, punchText, pushConfigured, sendPush, type PunchKey } from './push.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -118,6 +120,22 @@ const normalizeGoal = (raw: unknown, kind: string): number | null => {
 };
 const normalizeUnit = (raw: unknown) =>
   typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 20) : null;
+// 'day' (default) or 'week' (goal / max per ISO week).
+const normalizePeriod = (raw: unknown) => (raw === 'week' ? 'week' : 'day');
+// Variants of a habit ("Running", "Gym", "Other"): up to 8 short names, stored as JSON.
+const normalizeOptions = (raw: unknown): string | null => {
+  if (!Array.isArray(raw)) return null;
+  const list = [...new Set(raw.filter(x => typeof x === 'string').map(x => x.trim().slice(0, 24)).filter(Boolean))].slice(0, 8);
+  return list.length ? JSON.stringify(list) : null;
+};
+const parseOptions = (raw: unknown): string[] => {
+  if (typeof raw !== 'string' || !raw) return [];
+  try { const v = JSON.parse(raw); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; }
+};
+const normalizeVariant = (raw: unknown) =>
+  typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 24) : null;
+const shiftDate = (d: string, n: number) =>
+  new Date(new Date(`${d}T00:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
 
 // Password-reset email via Resend (https://resend.com). Needs RESEND_API_KEY and
 // MAIL_FROM (e.g. "Otro <no-reply@lizardo.co>") in the server environment.
@@ -335,6 +353,8 @@ export const createApp = async () => {
       // Children first (foreign keys).
       await db.query('DELETE FROM friendships WHERE user_id = $1 OR friend_id = $1', [user.id]);
       await db.query('DELETE FROM invites WHERE user_id = $1', [user.id]);
+      await db.query('DELETE FROM devices WHERE user_id = $1', [user.id]);
+      await db.query('DELETE FROM punches WHERE from_id = $1 OR to_id = $1', [user.id]);
       await db.query('DELETE FROM milestone_edges WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM milestones WHERE user_id = $1', [user.id]);
       await db.query('DELETE FROM completions WHERE user_id = $1', [user.id]);
@@ -396,11 +416,21 @@ export const createApp = async () => {
 
     // Only what's needed: each habit's first/last record (lifetime + inactivity) and this day's records.
     // Avoids loading a user's whole history on the most frequent request.
-    const [h, span, day] = await Promise.all([
+    const monday = weekStart(targetDate);
+    const [h, span, day, week] = await Promise.all([
       db.query('SELECT * FROM habits WHERE user_id = $1 ORDER BY sort_order ASC, created_at DESC', [userId]),
       db.query('SELECT habit_id, MIN(date) as first_date, MAX(date) as last_date FROM completions WHERE user_id = $1 GROUP BY habit_id', [userId]),
-      db.query('SELECT habit_id, date, status, value FROM completions WHERE user_id = $1 AND date = $2', [userId, targetDate]),
+      db.query('SELECT habit_id, date, status, value, variant FROM completions WHERE user_id = $1 AND date = $2', [userId, targetDate]),
+      // This ISO week's records, for weekly goals ("3× this week").
+      db.query('SELECT habit_id, date, status, value FROM completions WHERE user_id = $1 AND date >= $2 AND date <= $3', [userId, monday, shiftDate(monday, 6)]),
     ]);
+    const weekRecs = new Map<number, RecordRow[]>();
+    for (const r of week.rows as any[]) {
+      const id = Number(r.habit_id);
+      if (!weekRecs.has(id)) weekRecs.set(id, []);
+      weekRecs.get(id)!.push({ habit_id: id, date: String(r.date).slice(0, 10), status: r.status,
+        value: r.value === null || r.value === undefined ? null : Number(r.value) });
+    }
     const habits = h.rows as any[];
     // First/last dates stand in for full history: lifetimes() and inactiveHabitIds() only use dates.
     const spanRecords: RecordRow[] = span.rows.flatMap((r: any) => [
@@ -411,7 +441,7 @@ export const createApp = async () => {
     const lt = lifetimes(habits, spanRecords);
     const dayRecs = new Map<number, RecordRow>(day.rows.map((r: any) => [Number(r.habit_id), {
       habit_id: Number(r.habit_id), date: String(r.date).slice(0, 10), status: r.status,
-      value: r.value === null || r.value === undefined ? null : Number(r.value),
+      value: r.value === null || r.value === undefined ? null : Number(r.value), variant: r.variant ?? null,
     }]));
 
     return habits
@@ -423,16 +453,24 @@ export const createApp = async () => {
         return targetDate < today && !!l && (!l.start || l.start <= targetDate) && (!!l.end && targetDate <= l.end);
       })
       .map((h: any) => {
-        const rec = dayRecs.get(Number(h.id));
-        const o = outcome(h, rec, targetDate, lt.get(Number(h.id)));
+        const rec = dayRecs.get(Number(h.id)) as (RecordRow & { variant?: string | null }) | undefined;
+        const wr = weekRecs.get(Number(h.id)) ?? [];
+        const o = outcome(h, rec, targetDate, lt.get(Number(h.id)), wr.filter(r => r.date <= targetDate));
         const l = lt.get(Number(h.id));
+        const weekly = periodOf(h) === 'week';
+        const amount = weekly ? weekAmount(h, wr) : null;
         return {
           ...h,
           kind: kindOf(h),
           goal: goalOf(h),
+          period: periodOf(h),
+          options: parseOptions(h.options),
           status: rec?.status ?? null,
           completed: o === 'done',
           value: rec?.value ?? null,
+          variant: rec?.variant ?? null,
+          week_amount: amount,
+          week_done: weekly ? weekDone(h, amount!) : null,
           outcome: o,
           // Created after this day and never logged before it: shown, but not counted.
           started: !l?.start || l.start <= targetDate,
@@ -472,6 +510,8 @@ export const createApp = async () => {
     const kind = normalizeKind(req.body.kind);
     const goal = normalizeGoal(req.body.goal, kind);
     const unit = normalizeUnit(req.body.unit);
+    const period = normalizePeriod(req.body.period);
+    const options = normalizeOptions(req.body.options);
     if (!title) return res.status(400).json({ error: 'Title is required' });
     if (title.length > 100) return res.status(400).json({ error: 'Title must be 100 characters or less' });
 
@@ -480,12 +520,12 @@ export const createApp = async () => {
       const minResult = await db.query('SELECT MIN(sort_order) as min_order FROM habits WHERE user_id = $1', [req.user.id]);
       const sortOrder = Number(minResult.rows[0]?.min_order ?? 0) - 1;
       const result = await db.query(
-        'INSERT INTO habits (user_id, title, frequency, sort_order, kind, goal, unit) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
-        [req.user.id, title, frequency, sortOrder, kind, goal, unit]
+        'INSERT INTO habits (user_id, title, frequency, sort_order, kind, goal, unit, period, options) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
+        [req.user.id, title, frequency, sortOrder, kind, goal, unit, period, options]
       );
 
       const newId = result.lastInsertRowid || result.rows[0]?.id;
-      res.json({ id: newId, title, frequency, kind, goal: goalOf({ kind, goal }), unit, completed: false });
+      res.json({ id: newId, title, frequency, kind, goal: goalOf({ kind, goal }), unit, period, options: parseOptions(options), completed: false });
     } catch (error) {
       console.error('Database error during habit creation:', error);
       res.status(500).json({ error: 'Internal server error' });
@@ -498,9 +538,9 @@ export const createApp = async () => {
       const own = await db.query('SELECT id FROM habits WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
       if (own.rows.length === 0) return res.status(404).json({ error: 'Habit not found' });
       const r = await db.query(
-        'SELECT date, status, value FROM completions WHERE habit_id = $1 AND user_id = $2 ORDER BY date',
+        'SELECT date, status, value, variant FROM completions WHERE habit_id = $1 AND user_id = $2 ORDER BY date',
         [req.params.id, req.user.id]);
-      res.json(r.rows.map((x: any) => ({ date: String(x.date).slice(0, 10), status: x.status, value: x.value ?? null })));
+      res.json(r.rows.map((x: any) => ({ date: String(x.date).slice(0, 10), status: x.status, value: x.value ?? null, variant: x.variant ?? null })));
     } catch (err) {
       console.error('History error:', err);
       res.status(500).json({ error: 'Failed to load history' });
@@ -541,17 +581,19 @@ export const createApp = async () => {
       const kind = req.body.kind === undefined ? kindOf(cur) : normalizeKind(req.body.kind);
       const goal = req.body.goal === undefined ? (cur.goal ?? null) : normalizeGoal(req.body.goal, kind);
       const unit = req.body.unit === undefined ? (cur.unit ?? null) : normalizeUnit(req.body.unit);
+      const period = req.body.period === undefined ? periodOf(cur) : normalizePeriod(req.body.period);
+      const options = req.body.options === undefined ? (cur.options ?? null) : normalizeOptions(req.body.options);
       await db.query(
-        'UPDATE habits SET title = $1, frequency = COALESCE($2, frequency), kind = $3, goal = $4, unit = $5 WHERE id = $6 AND user_id = $7',
-        [title, frequency, kind, goal, unit, id, req.user.id]
+        'UPDATE habits SET title = $1, frequency = COALESCE($2, frequency), kind = $3, goal = $4, unit = $5, period = $6, options = $7 WHERE id = $8 AND user_id = $9',
+        [title, frequency, kind, goal, unit, period, options, id, req.user.id]
       );
-      // A new goal or type changes which logged values count as done.
-      if (kind !== kindOf(cur) || goal !== (cur.goal ?? null)) {
+      // A new goal, type or period changes which logged values count as done.
+      if (kind !== kindOf(cur) || goal !== (cur.goal ?? null) || period !== periodOf(cur)) {
         const recs = await db.query(
           "SELECT id, value, status FROM completions WHERE habit_id = $1 AND user_id = $2 AND status <> 'skipped'", [id, req.user.id]);
         for (const r of recs.rows) {
           const v = r.value === null || r.value === undefined ? (r.status === 'completed' || r.status === 'slipped' ? 1 : 0) : Number(r.value);
-          const st = statusForValue({ kind, goal }, v);
+          const st = statusForValue({ kind, goal, period }, v);
           if (st === null) await db.query('DELETE FROM completions WHERE id = $1', [r.id]);
           else if (st !== r.status) await db.query('UPDATE completions SET status = $1 WHERE id = $2', [st, r.id]);
         }
@@ -610,15 +652,15 @@ export const createApp = async () => {
   });
 
   // Shared write: set (or clear) one habit's record for a day.
-  const writeRecord = async (userId: number, habitId: string | number, date: string, status: string | null, value: number | null) => {
+  const writeRecord = async (userId: number, habitId: string | number, date: string, status: string | null, value: number | null, variant: string | null = null) => {
     const existing = (await db.query(
       'SELECT id FROM completions WHERE habit_id = $1 AND date = $2 AND user_id = $3', [habitId, date, userId])).rows[0];
     if (status === null) {
       if (existing) await db.query('DELETE FROM completions WHERE id = $1 AND user_id = $2', [existing.id, userId]);
     } else if (existing) {
-      await db.query('UPDATE completions SET status = $1, value = $2 WHERE id = $3 AND user_id = $4', [status, value, existing.id, userId]);
+      await db.query('UPDATE completions SET status = $1, value = $2, variant = $3 WHERE id = $4 AND user_id = $5', [status, value, variant, existing.id, userId]);
     } else {
-      await db.query('INSERT INTO completions (habit_id, user_id, date, status, value) VALUES ($1, $2, $3, $4, $5)', [habitId, userId, date, status, value]);
+      await db.query('INSERT INTO completions (habit_id, user_id, date, status, value, variant) VALUES ($1, $2, $3, $4, $5, $6)', [habitId, userId, date, status, value, variant]);
     }
   };
 
@@ -632,19 +674,25 @@ export const createApp = async () => {
       const habit = (await db.query('SELECT * FROM habits WHERE id = $1 AND user_id = $2', [id, req.user.id])).rows[0];
       if (!habit) return res.status(404).json({ error: 'Habit not found' });
       const existing = (await db.query(
-        'SELECT status, value FROM completions WHERE habit_id = $1 AND date = $2 AND user_id = $3', [id, targetDate, req.user.id])).rows[0];
+        'SELECT status, value, variant FROM completions WHERE habit_id = $1 AND date = $2 AND user_id = $3', [id, targetDate, req.user.id])).rows[0];
+      const variant = normalizeVariant(req.body?.variant);
+      const weekly = periodOf(habit) === 'week';
       let status: string | null, value: number | null;
       if (kindOf(habit) === 'avoid') {
         const slipped = existing?.status === 'slipped';
         status = slipped ? null : 'slipped';
-        value = slipped ? null : goalOf(habit) + 1;
+        // Weekly max: each slip day adds one to the week.
+        value = slipped ? null : (weekly ? null : goalOf(habit) + 1);
       } else {
         const done = existing?.status === 'completed';
-        status = done ? null : 'completed';
-        value = done ? null : (habit.goal ? goalOf(habit) : null);
+        // Picking a different variant on a done day switches it instead of undoing.
+        const switchVariant = done && variant !== null && variant !== (existing?.variant ?? null);
+        status = done && !switchVariant ? null : 'completed';
+        value = status === null ? null : switchVariant ? existing.value : (habit.goal && !weekly ? goalOf(habit) : null);
       }
-      await writeRecord(req.user.id, id, targetDate, status, value);
-      res.json({ status, value, completed: kindOf(habit) === 'avoid' ? status !== 'slipped' : status === 'completed' });
+      await writeRecord(req.user.id, id, targetDate, status, value, status === null ? null : variant);
+      res.json({ status, value, variant: status === null ? null : variant,
+        completed: kindOf(habit) === 'avoid' ? status !== 'slipped' : status === 'completed' });
     } catch (err) {
       console.error('Toggle error:', err);
       res.status(500).json({ error: 'Failed to update habit' });
@@ -662,7 +710,8 @@ export const createApp = async () => {
       const habit = (await db.query('SELECT * FROM habits WHERE id = $1 AND user_id = $2', [id, req.user.id])).rows[0];
       if (!habit) return res.status(404).json({ error: 'Habit not found' });
       const status = value === 0 && kindOf(habit) === 'avoid' ? null : statusForValue(habit, value);
-      await writeRecord(req.user.id, id, targetDate, status, status === null ? null : value);
+      await writeRecord(req.user.id, id, targetDate, status, status === null ? null : value,
+        status === null ? null : normalizeVariant(req.body?.variant));
       res.json({ status, value: status === null ? null : value, completed: kindOf(habit) === 'avoid' ? status !== 'slipped' : status === 'completed' });
     } catch (err) {
       console.error('Value error:', err);
@@ -1021,17 +1070,127 @@ export const createApp = async () => {
     if (!(await areFriends(req.user.id, friendId))) return res.status(404).json({ error: 'Not a friend' });
     try {
       const date = (req.query.date as string) || todayStr();
-      const [u, stats, habits] = await Promise.all([
+      const [u, stats, habits, week] = await Promise.all([
         db.query('SELECT name, email FROM users WHERE id = $1', [friendId]),
-        buildStats(friendId), habitsForDate(friendId, date, false)]);
+        buildStats(friendId), habitsForDate(friendId, date, false), weekGrid(friendId, date)]);
       res.json({
-        id: friendId, name: displayName(u.rows[0]), stats,
+        id: friendId, name: displayName(u.rows[0]), stats, week,
         habits: habits.map((h: any) => ({ id: h.id, title: h.title, frequency: h.frequency, status: h.status,
-          kind: h.kind, goal: h.goal, unit: h.unit ?? null, value: h.value, outcome: h.outcome, started: h.started })),
+          kind: h.kind, goal: h.goal, unit: h.unit ?? null, value: h.value, outcome: h.outcome, started: h.started,
+          period: h.period, week_amount: h.week_amount, week_done: h.week_done, variant: h.variant })),
       });
     } catch (err) {
       console.error('GET /api/friends/:id error:', err);
       res.status(500).json({ error: 'Failed to load friend' });
+    }
+  });
+
+  // A user's last 7 days (ending `date`), one row per active habit: done / missed / skipped / off.
+  const weekGrid = async (userId: number, date: string) => {
+    const { habits, records } = await loadUserData(userId);
+    const lt = lifetimes(habits, records);
+    const days = Array.from({ length: 7 }, (_, k) => shiftDate(date, k - 6));
+    const byKey = new Map(records.map(r => [`${r.habit_id}|${r.date}`, r]));
+    const rows = (habits as any[])
+      .filter(h => Number(h.archived) !== 1)
+      .map(h => ({
+        id: Number(h.id), title: h.title, kind: kindOf(h), period: periodOf(h),
+        days: days.map(d => {
+          const monday = weekStart(d);
+          const wr = periodOf(h) === 'week' ? records.filter(r => r.habit_id === Number(h.id) && r.date >= monday && r.date <= d) : undefined;
+          return outcome(h, byKey.get(`${h.id}|${d}`), d, lt.get(Number(h.id)), wr);
+        }),
+      }));
+    return { days, habits: rows };
+  };
+
+  // --- Punches: a cheeky prewritten push to a friend ---
+  // Allowed only once you've done at least half of your own day, and once per friend every 2 hours.
+  const PUNCH_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+  const toMillis = (v: unknown) => {
+    if (v instanceof Date) return v.getTime();
+    const s = String(v ?? '');
+    return Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : `${s.replace(' ', 'T')}Z`);
+  };
+  const ownProgress = async (userId: number, date: string) => {
+    const habits = await habitsForDate(userId, date, false);
+    const due = habits.filter((h: any) => h.outcome === 'done' || h.outcome === 'missed');
+    return { done: due.filter((h: any) => h.outcome === 'done').length, total: due.length };
+  };
+
+  app.post('/api/devices', requireAuth, async (req: any, res) => {
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    if (!/^[0-9a-f]{32,200}$/i.test(token)) return res.status(400).json({ error: 'Invalid token' });
+    const env = req.body?.env === 'development' ? 'development' : 'production';
+    const lang = typeof req.body?.lang === 'string' ? req.body.lang.slice(0, 8) : null;
+    try {
+      await db.query('DELETE FROM devices WHERE token = $1', [token]);
+      await db.query('INSERT INTO devices (token, user_id, env, lang) VALUES ($1, $2, $3, $4)', [token, req.user.id, env, lang]);
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Device register error:', err);
+      res.status(500).json({ error: 'Could not register device' });
+    }
+  });
+
+  app.delete('/api/devices', requireAuth, async (req: any, res) => {
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    await db.query('DELETE FROM devices WHERE token = $1 AND user_id = $2', [token, req.user.id]);
+    res.json({ success: true });
+  });
+
+  app.post('/api/friends/:id/punch', requireAuth, async (req: any, res) => {
+    const friendId = Number(req.params.id);
+    const key = String(req.body?.message || '') as PunchKey;
+    if (!PUNCH_KEYS.includes(key)) return res.status(400).json({ error: 'Unknown message' });
+    if (!(await areFriends(req.user.id, friendId))) return res.status(404).json({ error: 'Not a friend' });
+    try {
+      const date = validDate(req.body?.date);
+      const mine = await ownProgress(req.user.id, date);
+      if (mine.total === 0 || mine.done * 2 < mine.total) {
+        return res.status(403).json({ error: 'Do half of your own habits first', code: 'not_earned', done: mine.done, total: mine.total });
+      }
+      const last = (await db.query('SELECT created_at FROM punches WHERE from_id = $1 AND to_id = $2 ORDER BY id DESC LIMIT 1',
+        [req.user.id, friendId])).rows[0];
+      const since = last ? Date.now() - toMillis(last.created_at) : Infinity;
+      if (since < PUNCH_COOLDOWN_MS) {
+        return res.status(429).json({ error: 'You already punched them recently', code: 'cooldown', retryInMinutes: Math.ceil((PUNCH_COOLDOWN_MS - since) / 60000) });
+      }
+      await db.query('INSERT INTO punches (from_id, to_id, message) VALUES ($1, $2, $3)', [req.user.id, friendId, key]);
+      const me = (await db.query('SELECT name, email FROM users WHERE id = $1', [req.user.id])).rows[0];
+      let delivered = 0;
+      if (pushConfigured()) {
+        const devices = (await db.query('SELECT token, env, lang FROM devices WHERE user_id = $1', [friendId])).rows;
+        const results = await Promise.all(devices.map((d: any) =>
+          sendPush(d.token, d.env, punchText(key, displayName(me), d.lang), { punch: key, from: Number(req.user.id) })));
+        for (const r of results) {
+          if (r.ok) delivered++;
+          if (r.gone) await db.query('DELETE FROM devices WHERE token = $1', [r.token]);
+        }
+      }
+      res.json({ success: true, delivered });
+    } catch (err) {
+      console.error('Punch error:', err);
+      res.status(500).json({ error: 'Could not send punch' });
+    }
+  });
+
+  // Punches you haven't seen yet (shown in the app; also the fallback when push is off).
+  app.get('/api/punches', requireAuth, async (req: any, res) => {
+    try {
+      const r = await db.query(
+        'SELECT p.id, p.message, p.created_at, u.id as from_id, u.name, u.email FROM punches p JOIN users u ON u.id = p.from_id WHERE p.to_id = $1 AND p.seen = 0 ORDER BY p.id DESC LIMIT 20',
+        [req.user.id]);
+      if (r.rows.length) await db.query('UPDATE punches SET seen = 1 WHERE to_id = $1 AND seen = 0', [req.user.id]);
+      const lang = String(req.headers['accept-language'] || 'en');
+      res.json(r.rows.map((p: any) => ({
+        id: Number(p.id), fromId: Number(p.from_id), from: displayName(p), message: p.message,
+        text: PUNCH_KEYS.includes(p.message) ? punchText(p.message, displayName(p), lang) : '👊',
+        createdAt: new Date(toMillis(p.created_at)).toISOString(),
+      })));
+    } catch (err) {
+      console.error('Punches error:', err);
+      res.status(500).json({ error: 'Failed to load punches' });
     }
   });
 

@@ -13,6 +13,11 @@ struct HabitEditorSheet: View {
     @State private var counted = false
     @State private var goal = 1
     @State private var unit = ""
+    @State private var period: HabitPeriod = .day
+    /// Weekly habits: show every day, or only on Sundays.
+    @State private var sundaysOnly = false
+    /// Variants, comma-separated in the field ("Running, Gym, Other").
+    @State private var optionsText = ""
     /// Empty = every day. Otherwise ISO weekdays (1 = Mon).
     @State private var days: Set<Int> = []
     @State private var saving = false
@@ -21,7 +26,7 @@ struct HabitEditorSheet: View {
     @State private var remindAt = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: Date()) ?? Date()
     @FocusState private var focus: Field?
 
-    enum Field { case title, unit }
+    enum Field { case title, unit, options }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -57,8 +62,10 @@ struct HabitEditorSheet: View {
                 if habit == nil && trimmed.isEmpty { suggestions }
 
                 kindPicker
-                countSection
-                schedulePicker
+                periodSection
+                if period == .day { countSection }
+                if kind == .build { variantsSection }
+                if period == .day { schedulePicker } else { weeklyVisibility }
                 reminderSection
             }
             .padding(22)
@@ -92,6 +99,77 @@ struct HabitEditorSheet: View {
             segment("Avoid it", selected: kind == .avoid) { setKind(.avoid) }
         }
         .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+    }
+
+    private var periodSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 0) {
+                segment("Per day", selected: period == .day) { setPeriod(.day) }
+                segment("Per week", selected: period == .week) { setPeriod(.week) }
+            }
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+            if period == .week {
+                VStack(alignment: .leading, spacing: 4) {
+                    Eyebrow(text: kind == .avoid ? "Max per week" : "Goal per week")
+                    HStack(spacing: 0) {
+                        stepButton("minus") { goal = max(kind == .avoid ? 0 : 1, goal - 1) }
+                        Text("\(goal)")
+                            .font(.display(28)).monospacedDigit()
+                            .frame(minWidth: 56)
+                            .contentTransition(.numericText())
+                        stepButton("plus") { goal = min(100, goal + 1) }
+                    }
+                }
+                Text(weekHint).font(.mono(9)).foregroundStyle(Brand.muted)
+            }
+        }
+    }
+
+    private var weekHint: String {
+        if kind == .avoid { return goal == 0 ? String(localized: "Any time this week breaks the week") : String(localized: "More than \(goal)× this week breaks the week") }
+        return String(localized: "\(goal)× this week = week done. Judged on Sundays.")
+    }
+
+    private var weeklyVisibility: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Eyebrow(text: "Show")
+            HStack(spacing: 0) {
+                segment("Every day", selected: !sundaysOnly) { sundaysOnly = false }
+                segment("Sundays only", selected: sundaysOnly) { sundaysOnly = true }
+            }
+            .overlay(Rectangle().strokeBorder(Brand.ink, lineWidth: 1))
+        }
+    }
+
+    private var variantsSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Eyebrow(text: "Variants")
+            TextField("", text: $optionsText, prompt: Text("Running, Gym, Other").foregroundStyle(Brand.ink.opacity(0.3)))
+                .font(.sans(17))
+                .foregroundStyle(Brand.ink)
+                .tint(Brand.ink)
+                .focused($focus, equals: .options)
+                .padding(.vertical, 8)
+                .rule(Brand.ink)
+            Text("Optional. Pick one when you tick it; stats count each.").font(.mono(9)).foregroundStyle(Brand.muted)
+        }
+    }
+
+    private var options: [String] {
+        var seen = Set<String>()
+        return optionsText.split(separator: ",")
+            .map { String($0.trimmingCharacters(in: .whitespaces).prefix(24)) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+            .prefix(8).map { $0 }
+    }
+
+    private func setPeriod(_ p: HabitPeriod) {
+        guard p != period else { return }
+        withAnimation(.snappy) {
+            period = p
+            if p == .week { counted = false; goal = kind == .avoid ? 1 : 3 }
+            else { goal = kind == .avoid ? 0 : 1 }
+        }
     }
 
     private func segment(_ label: LocalizedStringKey, selected: Bool, _ action: @escaping () -> Void) -> some View {
@@ -266,7 +344,8 @@ struct HabitEditorSheet: View {
         guard k != kind else { return }
         withAnimation(.snappy) {
             kind = k
-            if !counted { goal = k == .avoid ? 0 : 1 } else { goal = max(k == .avoid ? 0 : 1, goal) }
+            if period == .week { goal = k == .avoid ? 1 : 3 }
+            else if !counted { goal = k == .avoid ? 0 : 1 } else { goal = max(k == .avoid ? 0 : 1, goal) }
         }
     }
 
@@ -285,6 +364,10 @@ struct HabitEditorSheet: View {
             goal = habit.goal
             unit = habit.unit ?? ""
             days = habit.scheduledDays ?? []
+            period = habit.period
+            sundaysOnly = habit.isWeekly && habit.scheduledDays == [7]
+            optionsText = habit.options.joined(separator: ", ")
+            if habit.isWeekly { counted = false; days = [] }
             health = HealthSync.metric(for: habit.id)
             if let m = Reminders.habitMinute(habit.id) {
                 remind = true
@@ -299,13 +382,16 @@ struct HabitEditorSheet: View {
         guard !trimmed.isEmpty, !saving else { return }
         saving = true
         let u = unit.trimmingCharacters(in: .whitespaces)
+        let weekly = period == .week
         let fields = APIClient.HabitFields(
             title: trimmed,
-            frequency: Schedule.frequency(for: days.isEmpty ? nil : days),
+            frequency: weekly ? (sundaysOnly ? "weekly:7" : "daily") : Schedule.frequency(for: days.isEmpty ? nil : days),
             kind: kind.rawValue,
-            goal: counted ? goal : nil,
+            goal: weekly || counted ? goal : nil,
             // A counted habit always has a unit, so it stays a number habit even at goal 1.
-            unit: counted ? (u.isEmpty ? String(localized: "times") : u) : nil
+            unit: !weekly && counted ? (u.isEmpty ? String(localized: "times") : u) : nil,
+            period: period.rawValue,
+            options: kind == .build ? options : []
         )
         let c = Calendar.current.dateComponents([.hour, .minute], from: remindAt)
         let minute: Int? = remind ? (c.hour ?? 8) * 60 + (c.minute ?? 0) : nil

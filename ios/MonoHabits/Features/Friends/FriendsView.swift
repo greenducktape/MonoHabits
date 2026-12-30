@@ -122,6 +122,7 @@ struct FriendDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var detail: FriendDetail?
     @State private var failed = false
+    @State private var showPunch = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -142,6 +143,8 @@ struct FriendDetailView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let d = detail {
                         let summary = StatsSummary(d.stats)
+                        punchButton.padding(.top, 14)
+                        if let week = d.week, !week.habits.isEmpty { weekGrid(week) }
                         RacetrackView(year: Day.calendar.component(.year, from: Date()), summary: summary, palette: model.palette) { _ in }
                             .frame(height: 440)
                             .padding(.top, 8)
@@ -154,7 +157,7 @@ struct FriendDetailView: View {
                         // Same rule as Today: scheduled or logged; counted unless skipped / not started.
                         let due = d.habits.filter { $0.started && ($0.isDue(on: Date()) || $0.status != nil) }
                         let counted = d.habits.due(on: Date())
-                        SectionTitle(text: "Today · \(counted.filter(\.isCompleted).count)/\(counted.count)").padding(.top, 26)
+                        SectionTitle(text: "Today · \(counted.filter { $0.isDone(on: Date()) }.count)/\(counted.count)").padding(.top, 26)
                         ForEach(Array(due.enumerated()), id: \.element.id) { i, h in
                             HabitRow(habit: h, lane: i + 1, showSchedule: false) {}
                                 .allowsHitTesting(false)
@@ -176,6 +179,65 @@ struct FriendDetailView: View {
         .task {
             do { detail = try await APIClient.shared.friend(friend.id, on: Day.todayKey) } catch { failed = true }
         }
+        .sheet(isPresented: $showPunch) { PunchSheet(friend: friend) }
+    }
+
+    /// Punches unlock once you've done half of your own day.
+    private var punchButton: some View {
+        let p = model.todayProgress
+        let unlocked = p.total > 0 && p.done * 2 >= p.total
+        return VStack(alignment: .leading, spacing: 6) {
+            Button { showPunch = true } label: { Text("👊 Send punch") }
+                .buttonStyle(.brutal(model.palette.accentColor, model.palette.onAccent))
+                .disabled(!unlocked)
+                .opacity(unlocked ? 1 : 0.35)
+            if !unlocked {
+                Text("Do half of your own habits today to unlock (\(p.done)/\(p.total)).")
+                    .font(.mono(9)).foregroundStyle(Brand.muted)
+            }
+        }
+    }
+
+    /// Last 7 days × habits: filled = done, red = missed / slipped, dashed = skipped, blank = not counted.
+    private func weekGrid(_ week: FriendWeek) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(text: "Week").padding(.top, 26)
+            HStack(spacing: 4) {
+                Spacer()
+                ForEach(week.days, id: \.self) { key in
+                    Text(Day.date(key).map { Schedule.shortNames[Day.weekdayIndex($0)] } ?? "")
+                        .font(.mono(9)).foregroundStyle(Brand.muted).frame(width: 22)
+                }
+            }
+            .padding(.vertical, 6)
+            ForEach(week.habits) { row in
+                HStack(spacing: 4) {
+                    HStack(spacing: 4) {
+                        if row.kind == .avoid { Image(systemName: "nosign").font(.system(size: 10)).foregroundStyle(Brand.muted) }
+                        Text(verbatim: row.title).font(.sans(14)).lineLimit(1)
+                        if row.period == .week { Text("/WK").font(.mono(8)).foregroundStyle(Brand.muted) }
+                    }
+                    Spacer(minLength: 6)
+                    ForEach(Array(row.days.enumerated()), id: \.offset) { _, o in
+                        cell(o, avoid: row.kind == .avoid)
+                    }
+                }
+                .foregroundStyle(Brand.ink)
+                .padding(.vertical, 7)
+                .rule()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func cell(_ o: FriendWeek.Outcome, avoid: Bool) -> some View {
+        switch o {
+        case .done: Rectangle().fill(model.palette.accentColor.opacity(avoid ? 0.45 : 1)).frame(width: 22, height: 22)
+        case .missed: Rectangle().fill(avoid ? Brand.red : Brand.empty).frame(width: 22, height: 22)
+                .overlay(Rectangle().strokeBorder(avoid ? .clear : Brand.red, lineWidth: 1))
+        case .skipped: Rectangle().strokeBorder(Brand.skippedStrong, style: StrokeStyle(lineWidth: 1, dash: [2, 2])).frame(width: 22, height: 22)
+        case .off: Color.clear.frame(width: 22, height: 22)
+        }
     }
 
     private func row(_ label: LocalizedStringKey, _ value: String, accent: Bool = false) -> some View {
@@ -188,6 +250,48 @@ struct FriendDetailView: View {
         .foregroundStyle(Brand.ink)
         .padding(.vertical, 11)
         .rule()
+    }
+}
+
+// MARK: - Punch: pick one of five prewritten pushes
+
+struct PunchSheet: View {
+    let friend: FriendSummary
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var sending: Punch?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Eyebrow(text: "Punch \(friend.name)").padding(.bottom, 12)
+            ForEach(Punch.allCases) { p in
+                Button {
+                    sending = p
+                    Task {
+                        if await model.sendPunch(to: friend, p) { dismiss() }
+                        sending = nil
+                    }
+                } label: {
+                    HStack {
+                        Text(verbatim: "👊 " + p.preview).font(.sans(16)).multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        if sending == p { ProgressView() }
+                    }
+                    .foregroundStyle(Brand.ink)
+                    .padding(.vertical, 13)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(DimPressStyle())
+                .disabled(sending != nil)
+                .rule()
+            }
+        }
+        .padding(22)
+        .background(Brand.paper)
+        .presentationDetents([.medium])
+        .presentationCornerRadius(0)
+        .presentationBackground(Brand.paper)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: sending)
     }
 }
 

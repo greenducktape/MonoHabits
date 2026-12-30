@@ -72,7 +72,7 @@ struct TodayHabitsView: View {
     /// open the app on that habit (a stray tap must not log a slip or a wrong amount).
     @ViewBuilder
     private func row(_ habit: Habit) -> some View {
-        if habit.kind == .avoid || habit.isNumeric {
+        if habit.kind == .avoid || habit.isNumeric || (!habit.options.isEmpty && !habit.isCompleted) {
             Link(destination: URL(string: "monohabits://habit/\(habit.id)")!) { rowContent(habit) }
         } else {
             Button(intent: ToggleHabitIntent(habitID: habit.id, date: entry.snapshot?.date ?? Day.todayKey)) { rowContent(habit) }

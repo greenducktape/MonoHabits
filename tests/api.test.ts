@@ -172,7 +172,7 @@ test('export includes values', async () => {
 test('per-habit history returns that habit only, and only your own', async () => {
   const h = (await call('GET', `/api/habits/${ids.read}/history`)).body;
   assert.ok(Array.isArray(h) && h.length >= 2);
-  assert.deepEqual(h.find((x: any) => x.date === TUE), { date: TUE, status: 'completed', value: 25 });
+  assert.deepEqual(h.find((x: any) => x.date === TUE), { date: TUE, status: 'completed', value: 25, variant: null });
   const other = await call('POST', '/api/auth/register', { email: 'other@example.com', password: 'password123' }, false);
   const saved = token; token = other.body.token;
   assert.equal((await call('GET', `/api/habits/${ids.read}/history`)).status, 404, "can't read someone else's habit");
@@ -185,6 +185,100 @@ test('a deleted account cannot use its old token', async () => {
   assert.equal((await call('GET', '/api/habits')).status, 200);
   assert.equal((await call('DELETE', '/api/auth/account', { password: 'password123' })).status, 200);
   assert.equal((await call('GET', '/api/habits')).status, 401);
+  token = saved;
+});
+
+// Weekly goals, variants, friends' week and punches — on a fresh account so the
+// consistency checks above are untouched. Week: 2026-12-14 Mon … 2026-12-20 Sun.
+test('weekly goals: 3× sport per week, fast food max 1× per week', async () => {
+  const saved = token;
+  token = (await call('POST', '/api/auth/register', { email: 'weekly@example.com', password: 'password123' }, false)).body.token;
+  const sport = (await call('POST', '/api/habits', { title: 'Sport', period: 'week', goal: 3, options: ['Running', 'Gym', 'Other', 'Gym'] })).body;
+  const food = (await call('POST', '/api/habits', { title: 'Fast food', kind: 'avoid', period: 'week', goal: 1, frequency: 'weekly:7' })).body;
+  const daily = (await call('POST', '/api/habits', { title: 'Water' })).body;
+  assert.deepEqual(sport.options, ['Running', 'Gym', 'Other'], 'options de-duplicated');
+
+  // Monday: sport (Gym) + water. Sport counts as a bonus, fast food does not count yet.
+  await call('POST', `/api/habits/${sport.id}/toggle`, { date: '2026-12-14', variant: 'Gym' });
+  await call('POST', `/api/habits/${daily.id}/toggle`, { date: '2026-12-14' });
+  await call('POST', `/api/habits/${food.id}/toggle`, { date: '2026-12-14' });
+  let mon = (await call('GET', '/api/habits?date=2026-12-14')).body;
+  const s1 = mon.find((h: any) => h.id === sport.id), f1 = mon.find((h: any) => h.id === food.id);
+  assert.equal(s1.outcome, 'done'); assert.equal(s1.variant, 'Gym'); assert.equal(s1.week_amount, 1); assert.equal(s1.week_done, false);
+  assert.equal(f1.outcome, 'off', 'a slip mid-week is not a missed day');
+  assert.equal(f1.week_amount, 1); assert.equal(f1.week_done, true, '1 ≤ max 1');
+  await assertConsistent('2026-12-14', { count: 2, total: 2 });
+
+  // Tuesday: no sport → not a miss. Wednesday: running. Tapping a different variant switches it.
+  await call('POST', `/api/habits/${daily.id}/toggle`, { date: '2026-12-15' });
+  await call('POST', `/api/habits/${sport.id}/toggle`, { date: '2026-12-16', variant: 'Running' });
+  const sw = (await call('POST', `/api/habits/${sport.id}/toggle`, { date: '2026-12-16', variant: 'Other' })).body;
+  assert.equal(sw.status, 'completed'); assert.equal(sw.variant, 'Other');
+  await assertConsistent('2026-12-15', { count: 1, total: 1 });
+
+  // Sunday judges the week: sport 2/3 → missed; fast food twice → missed.
+  await call('POST', `/api/habits/${food.id}/toggle`, { date: '2026-12-18' });
+  await call('POST', `/api/habits/${daily.id}/toggle`, { date: '2026-12-20' });
+  let sun = (await call('GET', '/api/habits?date=2026-12-20')).body;
+  assert.equal(sun.find((h: any) => h.id === sport.id).outcome, 'missed');
+  assert.equal(sun.find((h: any) => h.id === food.id).outcome, 'missed');
+  await assertConsistent('2026-12-20', { count: 1, total: 3 });
+
+  // Third sport day on Saturday and fast food undone on Friday → both weeks good.
+  await call('POST', `/api/habits/${sport.id}/toggle`, { date: '2026-12-19', variant: 'Running' });
+  await call('POST', `/api/habits/${food.id}/toggle`, { date: '2026-12-18' });
+  sun = (await call('GET', '/api/habits?date=2026-12-20')).body;
+  assert.equal(sun.find((h: any) => h.id === sport.id).outcome, 'done');
+  assert.equal(sun.find((h: any) => h.id === food.id).outcome, 'done');
+  await assertConsistent('2026-12-20', { count: 3, total: 3 });
+
+  const hist = (await call('GET', `/api/habits/${sport.id}/history`)).body;
+  assert.deepEqual(hist.map((x: any) => x.variant), ['Gym', 'Other', 'Running']);
+  ids.weeklySport = sport.id;
+  (globalThis as any).weeklyToken = token;
+  token = saved;
+});
+
+test('friends see each other\'s week; punches need 50 % of your own day', async () => {
+  const saved = token;
+  const weeklyToken = (globalThis as any).weeklyToken as string;
+  // weekly@ invites the main test user.
+  token = weeklyToken;
+  const invite = (await call('POST', '/api/friends/invite')).body.token;
+  token = saved;
+  const accepted = (await call('POST', '/api/friends/accept', { token: invite })).body;
+  const friendId = accepted.friend.id;
+
+  const detail = (await call('GET', `/api/friends/${friendId}?date=2026-12-20`)).body;
+  assert.equal(detail.week.days.length, 7);
+  assert.equal(detail.week.days[6], '2026-12-20');
+  const sportRow = detail.week.habits.find((h: any) => h.title === 'Sport');
+  assert.deepEqual(sportRow.days, ['done', 'off', 'done', 'off', 'off', 'done', 'done']);
+
+  // Main user on a day with nothing done → punch refused.
+  const DAY = '2026-12-21';
+  let r = await call('POST', `/api/friends/${friendId}/punch`, { message: 'couch', date: DAY });
+  assert.equal(r.status, 403); assert.equal(r.body.code, 'not_earned');
+  assert.equal((await call('POST', `/api/friends/${friendId}/punch`, { message: 'nope', date: DAY })).status, 400);
+
+  // Do every daily habit that day → allowed once, then cooldown.
+  const today = (await call('GET', `/api/habits?date=${DAY}`)).body.filter((h: any) => h.outcome === 'missed');
+  for (const h of today) {
+    if (h.unit || h.goal > 1) await call('POST', `/api/habits/${h.id}/value`, { date: DAY, value: h.goal });
+    else await call('POST', `/api/habits/${h.id}/toggle`, { date: DAY });
+  }
+  r = await call('POST', `/api/friends/${friendId}/punch`, { message: 'couch', date: DAY });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call('POST', `/api/friends/${friendId}/punch`, { message: 'legend', date: DAY });
+  assert.equal(r.status, 429); assert.equal(r.body.code, 'cooldown');
+
+  // The friend sees it once in the app.
+  token = weeklyToken;
+  const inbox = (await call('GET', '/api/punches')).body;
+  assert.equal(inbox.length, 1); assert.equal(inbox[0].message, 'couch'); assert.match(inbox[0].text, /👊/);
+  assert.equal((await call('GET', '/api/punches')).body.length, 0, 'marked seen');
+  assert.equal((await call('POST', '/api/devices', { token: 'not-hex' })).status, 400);
+  assert.equal((await call('POST', '/api/devices', { token: 'ab'.repeat(32), env: 'development', lang: 'de' })).status, 200);
   token = saved;
 });
 

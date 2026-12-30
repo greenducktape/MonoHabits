@@ -195,11 +195,81 @@
         }
       }
     },
+    "%lld/%lld%@ THIS WEEK": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld%@ DIESE WOCHE"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld%@ ESTA SEMANA"
+          }
+        }
+      }
+    },
+    "%lld/MAX %lld%@ THIS WEEK": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/MAX %lld%@ DIESE WOCHE"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/MÁX %lld%@ ESTA SEMANA"
+          }
+        }
+      }
+    },
+    "%lld×": {
+      "shouldTranslate": false
+    },
+    "%lld× this week = week done. Judged on Sundays.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld× diese Woche = Woche geschafft. Gewertet wird sonntags."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld× esta semana = semana lograda. Se cuenta el domingo."
+          }
+        }
+      }
+    },
     "+": {
+      "shouldTranslate": false
+    },
+    "/ %lld": {
       "shouldTranslate": false
     },
     "/%lld": {
       "shouldTranslate": false
+    },
+    "/WK": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/WO"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "/SEM"
+          }
+        }
+      }
     },
     "0%": {
       "shouldTranslate": false
@@ -507,6 +577,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cualquier cantidad rompe el día"
+          }
+        }
+      }
+    },
+    "Any time this week breaks the week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schon einmal diese Woche bricht die Woche"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una sola vez esta semana rompe la semana"
           }
         }
       }
@@ -1327,6 +1413,38 @@
         }
       }
     },
+    "Do half of your own habits first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledige zuerst die Hälfte deiner eigenen Habits."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero haz la mitad de tus hábitos."
+          }
+        }
+      }
+    },
+    "Do half of your own habits today to unlock (%lld/%lld).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledige heute die Hälfte deiner Habits zum Freischalten (%lld/%lld)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz hoy la mitad de tus hábitos para desbloquear (%lld/%lld)."
+          }
+        }
+      }
+    },
     "Do it": {
       "localizations": {
         "de": {
@@ -1551,6 +1669,22 @@
         }
       }
     },
+    "Excuses don't count as reps.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausreden zählen nicht als Wiederholungen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las excusas no cuentan como repeticiones."
+          }
+        }
+      }
+    },
     "Exercise minutes": {
       "localizations": {
         "de": {
@@ -1727,6 +1861,22 @@
         }
       }
     },
+    "Get off the couch. Your habits are waiting.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runter vom Sofa. Deine Habits warten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Levántate del sofá. Tus hábitos te esperan."
+          }
+        }
+      }
+    },
     "Go to day": {
       "localizations": {
         "de": {
@@ -1755,6 +1905,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meta diaria"
+          }
+        }
+      }
+    },
+    "Goal per week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziel pro Woche"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meta por semana"
           }
         }
       }
@@ -1867,6 +2033,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cuánto llevas hoy."
+          }
+        }
+      }
+    },
+    "I already ticked half my day. Your move.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich hab schon den halben Tag abgehakt. Du bist dran."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya marqué medio día. Te toca."
+          }
+        }
+      }
+    },
+    "I'm watching. Today's list isn't going to tick itself.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich schau zu. Deine Liste hakt sich nicht von allein ab."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te estoy mirando. Tu lista no se marca sola."
           }
         }
       }
@@ -1995,6 +2193,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Últimas %lld semanas"
+          }
+        }
+      }
+    },
+    "Legends don't skip days. Prove it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legenden lassen keinen Tag aus. Beweis es."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las leyendas no se saltan días. Demuéstralo."
           }
         }
       }
@@ -2159,6 +2373,22 @@
         }
       }
     },
+    "Max per week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max. pro Woche"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máx. por semana"
+          }
+        }
+      }
+    },
     "Milestone": {
       "localizations": {
         "de": {
@@ -2219,6 +2449,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Más de %lld%@ rompe el día"
+          }
+        }
+      }
+    },
+    "More than %lld× this week breaks the week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr als %lld× diese Woche bricht die Woche"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más de %lld× esta semana rompe la semana"
           }
         }
       }
@@ -2575,6 +2821,22 @@
         }
       }
     },
+    "Optional. Pick one when you tick it; stats count each.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional. Beim Abhaken eine wählen; die Statistik zählt jede."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opcional. Elige una al marcar; las estadísticas cuentan cada una."
+          }
+        }
+      }
+    },
     "Options": {
       "localizations": {
         "de": {
@@ -2655,6 +2917,38 @@
         }
       }
     },
+    "Per day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro Tag"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por día"
+          }
+        }
+      }
+    },
+    "Per week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro Woche"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por semana"
+          }
+        }
+      }
+    },
     "Perfect days": {
       "localizations": {
         "de": {
@@ -2715,6 +3009,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privacidad"
+          }
+        }
+      }
+    },
+    "Punch %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ anstupsen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dale un toque a %@"
+          }
+        }
+      }
+    },
+    "Punch sent to %@ 👊": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punch an %@ geschickt 👊"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toque enviado a %@ 👊"
           }
         }
       }
@@ -3007,6 +3333,22 @@
         }
       }
     },
+    "Running, Gym, Other": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laufen, Gym, Anderes"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correr, Gym, Otro"
+          }
+        }
+      }
+    },
     "SETTINGS": {
       "localizations": {
         "de": {
@@ -3263,6 +3605,22 @@
         }
       }
     },
+    "Show": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar"
+          }
+        }
+      }
+    },
     "Since %@": {
       "localizations": {
         "de": {
@@ -3451,6 +3809,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Racha en peligro: %lld días"
+          }
+        }
+      }
+    },
+    "Sundays only": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur sonntags"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo domingos"
           }
         }
       }
@@ -3727,6 +4101,22 @@
         }
       }
     },
+    "Variants": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varianten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variantes"
+          }
+        }
+      }
+    },
     "WALL": {
       "localizations": {
         "de": {
@@ -3775,6 +4165,22 @@
         }
       }
     },
+    "Week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woche"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana"
+          }
+        }
+      }
+    },
     "Weekdays": {
       "localizations": {
         "de": {
@@ -3803,6 +4209,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fines de semana"
+          }
+        }
+      }
+    },
+    "Weeks under max %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wochen unter max. %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semanas bajo máx. %lld"
+          }
+        }
+      }
+    },
+    "Weeks with %lld×": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wochen mit %lld×"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semanas con %lld×"
           }
         }
       }
@@ -3851,6 +4289,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resumen del año"
+          }
+        }
+      }
+    },
+    "You already punched %@. Try again later.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast %@ schon gepuncht. Versuch es später."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya le diste un toque a %@. Prueba más tarde."
           }
         }
       }
@@ -4113,6 +4567,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "✓ %lld/%lld hábitos"
+          }
+        }
+      }
+    },
+    "👊 Send punch": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "👊 Punch schicken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "👊 Enviar toque"
           }
         }
       }

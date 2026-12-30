@@ -12,6 +12,12 @@ export interface Habit {
   outcome?: 'done' | 'missed' | 'skipped' | 'off';
   /** false on days before the habit existed */
   started?: boolean;
+  /** 'week' = goal (build) or max (avoid) per ISO week */
+  period?: 'day' | 'week';
+  options?: string[];
+  variant?: string | null;
+  week_amount?: number | null;
+  week_done?: boolean | null;
 }
 
 export interface StatData {
